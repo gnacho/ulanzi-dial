@@ -89,3 +89,49 @@ fn query(connection: &gio::DBusConnection) -> Option<String> {
         Some(id)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{BUS_NAME, INTERFACE, OBJECT_PATH};
+
+    /// Nombre, ruta e interfaz viven por duplicado: aquí y en el JavaScript de
+    /// la extensión. Nadie lee los dos ficheros a la vez, así que cambiar uno
+    /// y olvidar el otro deja la app muda sin un solo error: la suscripción
+    /// filtra por nombre y la señal simplemente no llega nunca.
+    #[test]
+    fn la_extension_publica_el_mismo_contrato_que_escucha_la_app() {
+        let js = std::fs::read_to_string(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/gnome-extension/extension.js"
+        ))
+        .expect("falta gnome-extension/extension.js");
+
+        for esperado in [
+            format!("const BUS_NAME = '{BUS_NAME}';"),
+            format!("const OBJECT_PATH = '{OBJECT_PATH}';"),
+            format!("<interface name=\"{INTERFACE}\">"),
+        ] {
+            assert!(
+                js.contains(&esperado),
+                "la extensión no declara {esperado:?}"
+            );
+        }
+
+        // El watcher pide `Get` y se suscribe a `Changed`, ambos con una única
+        // cadena: si la extensión cambiase la firma, `params.get::<(String,)>()`
+        // devolvería None y el cambio de foco se perdería en silencio.
+        assert!(
+            js.contains(r#"<method name="Get">"#)
+                && js.contains(r#"<arg type="s" direction="out"/>"#),
+            "la extensión no expone Get() -> s"
+        );
+        assert!(
+            js.contains(r#"<signal name="Changed">"#) && js.contains(r#"<arg type="s"/>"#),
+            "la extensión no emite Changed(s)"
+        );
+        assert!(
+            js.contains(r#"emit_signal('Changed', new GLib.Variant('(s)'"#),
+            "la extensión no emite Changed con una tupla de una cadena"
+        );
+    }
+}
