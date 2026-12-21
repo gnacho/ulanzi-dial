@@ -1,6 +1,6 @@
 //! Pestaña "General": opciones genéricas (ruleta, comportamiento, perfil).
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use adw::prelude::*;
@@ -8,6 +8,26 @@ use gtk4 as gtk;
 use libadwaita as adw;
 
 use crate::config::Config;
+
+/// Filas del selector de perfil y cuál queda marcada.
+///
+/// La fila 0 es siempre "Global" y no sale de la configuración, así que lo que
+/// se devuelve son las demás y un índice ya desplazado. Va aparte del widget
+/// para poder comprobarla sin levantar GTK.
+fn opciones_perfil(cfg: &Config) -> (Vec<String>, u32) {
+    // `profiles` es un BTreeMap, así que las claves ya salen ordenadas y no
+    // hay que volver a ordenarlas aquí.
+    let nombres: Vec<String> = cfg.profiles.keys().cloned().collect();
+    let selected = cfg
+        .pinned_profile
+        .as_ref()
+        // Un perfil fijado que ya no existe cae a "Global" en vez de dejar
+        // marcada una fila que no está.
+        .and_then(|p| nombres.iter().position(|k| k == p))
+        .map(|i| i as u32 + 1)
+        .unwrap_or(0);
+    (nombres, selected)
+}
 
 pub fn build(
     config: Rc<RefCell<Config>>,
@@ -127,36 +147,59 @@ pub fn build(
          los cambios se guardan solo en su perfil.",
     );
 
-    let mut labels: Vec<String> = vec!["Global".to_string()];
-    let mut keys: Vec<String> = Vec::new();
-    {
-        let c = config.borrow();
-        let mut names: Vec<&String> = c.profiles.keys().collect();
-        names.sort();
-        for name in names {
-            labels.push(name.clone());
-            keys.push(name.clone());
-        }
-    }
-    let refs: Vec<&str> = labels.iter().map(|s| s.as_str()).collect();
-    let model = gtk::StringList::new(&refs);
+    let model = gtk::StringList::new(&["Global"]);
     profile_row.set_model(Some(&model));
 
-    let pinned = config.borrow().pinned_profile.clone();
-    let selected = pinned
-        .and_then(|p| keys.iter().position(|k| *k == p))
-        .map(|i| i as u32 + 1)
-        .unwrap_or(0);
-    profile_row.set_selected(selected);
+    // Los perfiles nacen solos: editar un botón con una aplicación delante crea
+    // el suyo (#22). La lista se rehace cada vez que se entra en la pestaña, o
+    // el perfil recién creado no aparecería hasta reiniciar la app, que es
+    // justo el primer camino que recorre quien estrena la función.
+    //
+    // `keys` va compartida porque el manejador del combo tiene que leer la
+    // lista de AHORA y no la copia que había al construir la página.
+    let keys: Rc<RefCell<Vec<String>>> = Rc::new(RefCell::new(Vec::new()));
+    // `set_selected` emite `selected-notify`, así que sin este pestillo un
+    // refresco escribiría en la configuración el perfil que acaba de leer de
+    // ella. El manejador lo mira ANTES de pedir el `borrow_mut`: el pestillo
+    // también evita que ese préstamo choque con el de lectura del refresco.
+    let refrescando = Rc::new(Cell::new(false));
+
+    let rellena: Rc<dyn Fn()> = {
+        let config = config.clone();
+        let keys = keys.clone();
+        let model = model.clone();
+        let row = profile_row.clone();
+        let refrescando = refrescando.clone();
+        Rc::new(move || {
+            refrescando.set(true);
+
+            let (nombres, selected) = opciones_perfil(&config.borrow());
+
+            let refs: Vec<&str> = nombres.iter().map(|s| s.as_str()).collect();
+            // Se conserva la fila 0 ("Global"), que no sale de la configuración.
+            model.splice(1, model.n_items().saturating_sub(1), &refs);
+            row.set_selected(selected);
+            *keys.borrow_mut() = nombres;
+
+            refrescando.set(false);
+        })
+    };
+    rellena();
+
     {
         let toast = on_toast.clone();
         let refresh = on_profile_changed;
+        let keys = keys.clone();
+        let refrescando = refrescando.clone();
         profile_row.connect_selected_notify(move |row| {
+            if refrescando.get() {
+                return;
+            }
             let idx = row.selected();
             let key = if idx == 0 {
                 None
             } else {
-                keys.get(idx as usize - 1).cloned()
+                keys.borrow().get(idx as usize - 1).cloned()
             };
             let mut c = config.borrow_mut();
             c.pinned_profile = key.clone();
@@ -169,6 +212,10 @@ pub fn build(
             }
         });
     }
+
+    // Al volver a la pestaña se rehace la lista: es el momento en el que el
+    // usuario puede ver un perfil creado mientras estaba en otra.
+    profile_row.connect_map(move |_| rellena());
     grp_profile.add(&profile_row);
     groups.append(&grp_profile);
 
@@ -209,6 +256,63 @@ fn set_autostart(enabled: bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn cfg_con(perfiles: &[&str], pinned: Option<&str>) -> Config {
+        let mut cfg = Config::default();
+        for nombre in perfiles {
+            cfg.profiles
+                .insert((*nombre).to_string(), Default::default());
+        }
+        cfg.pinned_profile = pinned.map(|p| p.to_string());
+        cfg
+    }
+
+    #[test]
+    fn el_selector_lista_los_perfiles_en_orden_bajo_global() {
+        // El orden lo pone el BTreeMap de la configuración, no esta función.
+        // Se comprueba igualmente, y con ocho nombres, porque cambiarlo por un
+        // HashMap haría que la lista bailase entre arranques y aquí es donde
+        // se vería.
+        let (nombres, selected) = opciones_perfil(&cfg_con(
+            &[
+                "kdenlive", "gimp", "inkscape", "firefox", "blender", "ardour", "zed", "mpv",
+            ],
+            None,
+        ));
+        assert_eq!(
+            nombres,
+            vec!["ardour", "blender", "firefox", "gimp", "inkscape", "kdenlive", "mpv", "zed"]
+        );
+        assert_eq!(selected, 0, "sin perfil fijado manda Global");
+    }
+
+    #[test]
+    fn el_perfil_fijado_queda_marcado_contando_la_fila_global() {
+        let (_, selected) = opciones_perfil(&cfg_con(&["kdenlive", "gimp"], Some("kdenlive")));
+        assert_eq!(
+            selected, 2,
+            "gimp es la 1 y kdenlive la 2: Global ocupa la 0"
+        );
+    }
+
+    #[test]
+    fn un_perfil_fijado_que_ya_no_existe_cae_a_global() {
+        // Pasa al borrar a mano un perfil del config.toml: la fila marcada no
+        // puede quedar apuntando a algo que no está en la lista.
+        let (_, selected) = opciones_perfil(&cfg_con(&["gimp"], Some("inkscape")));
+        assert_eq!(selected, 0);
+    }
+
+    #[test]
+    fn la_lista_sale_de_la_configuracion_de_ese_momento() {
+        // El defecto de #22: un perfil nacido al editar un botón con una
+        // aplicación delante tiene que aparecer sin reiniciar la app.
+        let mut cfg = cfg_con(&["gimp"], None);
+        assert_eq!(opciones_perfil(&cfg).0, vec!["gimp"]);
+        cfg.profiles
+            .insert("inkscape".to_string(), Default::default());
+        assert_eq!(opciones_perfil(&cfg).0, vec!["gimp", "inkscape"]);
+    }
 
     #[test]
     fn autostart_entry_has_absolute_exec_and_icon() {
