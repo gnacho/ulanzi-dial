@@ -471,6 +471,25 @@ mod tests {
     }
 
     #[test]
+    fn every_offered_action_has_a_symbolic_icon() {
+        // Los nombres se comprobaron uno a uno contra los SVG de
+        // adwaita-icon-theme 51.0; lo que este test protege es que una variante
+        // nueva no entre en un desplegable sin icono, porque el desplegable
+        // pinta el icono tanto en el botón cerrado como en la lista abierta y un
+        // nombre vacío deja un hueco de 16 px en vez de una fila alineada.
+        for options in [rotate_options(), press_options()] {
+            for (action, label) in options {
+                let icon = action.icon();
+                assert!(
+                    icon.ends_with("-symbolic"),
+                    "{label}: {icon} no es un icono simbolico"
+                );
+                assert!(!icon.is_empty(), "{label}: sin icono");
+            }
+        }
+    }
+
+    #[test]
     fn labels_are_user_facing_spanish() {
         assert_eq!(Action::Volume.label(), "Volumen");
         assert_eq!(Action::None.label(), "Nada");

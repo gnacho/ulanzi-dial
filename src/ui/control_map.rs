@@ -144,7 +144,7 @@ fn dropdown(
     dd.add_css_class("flat");
     dd.set_size_request(150, -1);
     dd.set_hexpand(true);
-    dd.set_list_factory(Some(&icon_factory(options)));
+    dd.set_factory(Some(&icon_factory(options)));
     dd.connect_selected_notify(move |dd| {
         let idx = dd.selected() as usize;
         if let Some((action, _)) = options.get(idx) {
@@ -192,11 +192,13 @@ fn open_command_dialog(
     dialog.present();
 }
 
-/// Fábrica de items de la lista desplegable: icono simbólico más etiqueta.
+/// Fábrica de items del desplegable: icono simbólico más etiqueta.
 ///
-/// El icono se pinta solo en la lista abierta. El botón cerrado sigue mostrando
-/// texto, porque las tarjetas del mapa tienen 290 px y un icono más el texto no
-/// cabe junto al chip de modo y al botón de atajo.
+/// Se usa en `factory`, no en `list-factory`: cuando `list-factory` no está
+/// puesta, GTK pinta con `factory` tanto el botón cerrado como la lista abierta,
+/// que es justo lo que pide #4. La etiqueta recorta con puntos suspensivos
+/// porque la más larga ("Ejecutar comando…", 133 px con Cantarell 11) ya no
+/// cabía en los 150 px del botón ni antes de añadir el icono.
 fn icon_factory(options: &'static [(Action, &'static str)]) -> gtk::SignalListItemFactory {
     let factory = gtk::SignalListItemFactory::new();
 
@@ -209,6 +211,9 @@ fn icon_factory(options: &'static [(Action, &'static str)]) -> gtk::SignalListIt
         image.set_pixel_size(16);
         let label = gtk::Label::new(None);
         label.set_xalign(0.0);
+        // El botón cerrado mide 150 px y la etiqueta más larga no cabe: sin esto
+        // el desplegable se ensancha y descuadra la tarjeta de 290 px.
+        label.set_ellipsize(gtk::pango::EllipsizeMode::End);
         row.append(&image);
         row.append(&label);
         item.set_child(Some(&row));
