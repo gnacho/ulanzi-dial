@@ -22,6 +22,9 @@ jobs:
       - name: Format
         run: cargo fmt --check
       - name: Clippy
-        run: cargo clippy -- -D warnings
+        # --all-targets or the tests are never linted: without it clippy builds
+        # the binary alone, with #[cfg(test)] compiled out, and every assertion
+        # in the repo sits outside the gate. #26 was a warning living there.
+        run: cargo clippy --all-targets -- -D warnings
       - name: Tests
         run: cargo test --verbose

@@ -410,8 +410,10 @@ mod tests {
         let _guard = ENV_LOCK.lock().unwrap();
         let dir = temp_config_dir("save");
         std::env::set_var("XDG_CONFIG_HOME", &dir);
-        let mut cfg = Config::default();
-        cfg.autostart = true;
+        let cfg = Config {
+            autostart: true,
+            ..Default::default()
+        };
         cfg.save();
 
         let path = dir.join("ulanzi-dial/config.toml");
