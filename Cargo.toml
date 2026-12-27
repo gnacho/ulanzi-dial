@@ -13,7 +13,7 @@ libadwaita = { version = "0.7", package = "libadwaita", features = ["v1_4"] }
 evdev = "0.12"
 libc = "0.2"
 serde = { version = "1", features = ["derive"] }
-toml = "0.8"
+toml = "1.1"
 async-channel = "2"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
