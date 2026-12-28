@@ -12,6 +12,8 @@
 use evdev::Key;
 use serde::{Deserialize, Serialize};
 
+use crate::i18n::gettext;
+
 /// Identidad lógica de cada botón físico.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ButtonId {
@@ -25,15 +27,15 @@ pub enum ButtonId {
 }
 
 impl ButtonId {
-    pub fn label(self) -> &'static str {
+    pub fn label(self) -> String {
         match self {
-            ButtonId::TopLeft => "Superior izquierdo",
-            ButtonId::TopCenter => "Superior central",
-            ButtonId::TopRight => "Superior derecho",
-            ButtonId::SideLeftUpper => "Lateral izq. · arriba",
-            ButtonId::SideLeftLower => "Lateral izq. · abajo",
-            ButtonId::SideRightUpper => "Lateral der. · arriba",
-            ButtonId::SideRightLower => "Lateral der. · abajo",
+            ButtonId::TopLeft => gettext("Top left"),
+            ButtonId::TopCenter => gettext("Top center"),
+            ButtonId::TopRight => gettext("Top right"),
+            ButtonId::SideLeftUpper => gettext("Left side · upper"),
+            ButtonId::SideLeftLower => gettext("Left side · lower"),
+            ButtonId::SideRightUpper => gettext("Right side · upper"),
+            ButtonId::SideRightLower => gettext("Right side · lower"),
         }
     }
 }

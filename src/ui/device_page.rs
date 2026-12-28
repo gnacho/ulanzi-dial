@@ -9,6 +9,7 @@ use libadwaita as adw;
 
 use super::control_map::ControlMap;
 use crate::config::Config;
+use crate::i18n::{gettext, gettext_f};
 
 pub struct DevicePage {
     pub widget: gtk::Box,
@@ -37,7 +38,7 @@ impl DevicePage {
         icon.set_pixel_size(28);
         row.add_prefix(&icon);
 
-        let subtitle = gtk::Label::new(Some("Buscando el dial…"));
+        let subtitle = gtk::Label::new(Some(&gettext("Looking for the dial…")));
         subtitle.set_xalign(0.0);
         subtitle.add_css_class("dim-label");
         row.add_suffix(&subtitle);
@@ -46,17 +47,14 @@ impl DevicePage {
         page.append(&status_group);
 
         // --- cabecera del mapa ---
-        let title = gtk::Label::new(Some("Distribución de controles"));
+        let title = gtk::Label::new(Some(&gettext("Control layout")));
         title.add_css_class("heading");
         title.set_xalign(0.0);
         title.set_margin_top(18);
         title.set_margin_start(12);
         page.append(&title);
 
-        let desc = gtk::Label::new(Some(
-            "Pulsar es la acción del botón. La rueda siempre hace lo suyo: el firmware \
-             no manda giros mientras mantienes un botón. Los cambios se guardan al instante.",
-        ));
+        let desc = gtk::Label::new(Some(&gettext("Press is the button's action. The wheel always keeps its own: the firmware sends no turns while you hold a button. Changes are saved instantly.")));
         desc.set_xalign(0.0);
         desc.set_wrap(true);
         desc.add_css_class("dim-label");
@@ -89,11 +87,14 @@ impl DevicePage {
     fn refresh_subtitle(&self) {
         let text = if self.connected {
             match self.battery {
-                Some(pct) => format!("Conectado por Bluetooth · Batería {pct} %"),
-                None => "Conectado por Bluetooth".to_string(),
+                Some(pct) => gettext_f(
+                    "Connected over Bluetooth · Battery {percent}%",
+                    &[("percent", &pct.to_string())],
+                ),
+                None => gettext("Connected over Bluetooth"),
             }
         } else {
-            "Desconectado".to_string()
+            gettext("Disconnected")
         };
         self.status_subtitle.set_text(&text);
     }

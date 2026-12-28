@@ -17,6 +17,7 @@ use crate::backend::actions::{Action, ActionExecutor};
 use crate::backend::decoder::DialEvent;
 use crate::backend::device::{self, BackendMsg, ReaderConfig};
 use crate::config::{Config, VolumeMode};
+use crate::i18n::{gettext, gettext_f};
 use control_map::Highlight;
 
 /// Estado compartido entre la UI y el reenviador de eventos del backend.
@@ -49,9 +50,7 @@ impl Shared {
                     // Sin esta bandera, cada tecla del dial sacaba un toast
                     // nuevo mientras /dev/uinput siguiera inaccesible.
                     if !self.executor_toasted.replace(true) {
-                        self.toast(
-                            "No se pudo crear el dispositivo virtual (revisa permisos de /dev/uinput)",
-                        );
+                        self.toast(gettext("Could not create the virtual device (check the permissions of /dev/uinput)"));
                     }
                     return None;
                 }
@@ -178,10 +177,10 @@ pub fn build_ui(app: &adw::Application, show_window: bool) {
     }
     app.add_action(&about_action);
     let about_menu = gtk::gio::Menu::new();
-    about_menu.append(Some("Acerca de"), Some("app.about"));
+    about_menu.append(Some(&gettext("About")), Some("app.about"));
     let about_btn = gtk::MenuButton::new();
     about_btn.set_icon_name("open-menu-symbolic");
-    about_btn.set_tooltip_text(Some("Acerca de Ulanzi Dial"));
+    about_btn.set_tooltip_text(Some(&gettext("About Ulanzi Dial")));
     about_btn.set_menu_model(Some(&about_menu));
     header.pack_end(&about_btn);
 
@@ -193,9 +192,9 @@ pub fn build_ui(app: &adw::Application, show_window: bool) {
     toolbar.add_top_bar(&header);
 
     let banner = adw::Banner::default();
-    banner.set_title(
-        "Dial desconectado. Enciende el D100H y mantén pulsado el botón de emparejamiento.",
-    );
+    banner.set_title(&gettext(
+        "Dial disconnected. Turn on the D100H and hold down the pairing button.",
+    ));
     toolbar.add_top_bar(&banner);
 
     let overlay = adw::ToastOverlay::new();
@@ -220,7 +219,7 @@ pub fn build_ui(app: &adw::Application, show_window: bool) {
         let shared = shared.clone();
         move |msg| shared.toast(msg)
     });
-    let device_tab = stack.add_titled(&device.borrow().widget, Some("device"), "Dispositivo");
+    let device_tab = stack.add_titled(&device.borrow().widget, Some("device"), &gettext("Device"));
     device_tab.set_icon_name(Some("multimedia-volume-control-symbolic"));
 
     // Perfiles por aplicación: la extensión de GNOME publica la ventana activa.
@@ -235,8 +234,8 @@ pub fn build_ui(app: &adw::Application, show_window: bool) {
             device.borrow().map.refresh();
             let key = shared.config.borrow().current_profile_key().cloned();
             match key {
-                Some(name) => shared.toast(format!("Perfil: {name}")),
-                None => shared.toast("Perfil global".to_string()),
+                Some(name) => shared.toast(gettext_f("Profile: {name}", &[("name", &name)])),
+                None => shared.toast(gettext("Global profile")),
             }
         });
     }
@@ -245,7 +244,7 @@ pub fn build_ui(app: &adw::Application, show_window: bool) {
         let device = device.clone();
         move || device.borrow().map.refresh()
     });
-    let general_tab = stack.add_titled(&general, Some("general"), "General");
+    let general_tab = stack.add_titled(&general, Some("general"), &gettext("General"));
     general_tab.set_icon_name(Some("emblem-system-symbolic"));
 
     // Alto fijo: el contenido se compone a tamaño constante; si algún tema lo
@@ -272,12 +271,12 @@ pub fn build_ui(app: &adw::Application, show_window: bool) {
                     BackendMsg::Connected(name) => {
                         shared.banner.set_revealed(false);
                         device.borrow_mut().set_connected(true);
-                        shared.toast(format!("{name} conectado"));
+                        shared.toast(gettext_f("{name} connected", &[("name", &name)]));
                     }
                     BackendMsg::Disconnected => {
                         shared.banner.set_revealed(true);
                         device.borrow_mut().set_connected(false);
-                        shared.toast("Dial desconectado");
+                        shared.toast(gettext("Dial disconnected"));
                     }
                     BackendMsg::Battery(pct) => {
                         device.borrow_mut().set_battery(pct);
