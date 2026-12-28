@@ -4,11 +4,11 @@
 //!   `FFF1:0082` es un placeholder genérico y no sirve para identificarlo.
 //! - `grab()` aplica EVIOCGRAB: las teclas multimedia del firmware no llegan
 //!   al resto de aplicaciones mientras la app está activa.
-//! - Hotplug por reescaneo periódico de /dev/input (sencillo y robusto; no
-//!   requiere udev ni tokio).
+//! - Hotplug con inotify sobre /dev/input, más un reescaneo periódico por si
+//!   acaso (no requiere udev ni tokio).
 
-use std::os::unix::io::AsRawFd;
-use std::path::PathBuf;
+use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
+use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::Duration;
 
@@ -35,6 +35,7 @@ pub enum BackendMsg {
 }
 
 const RESCAN_INTERVAL: Duration = Duration::from_secs(1);
+/// The nodes of one dial don't all disappear at the same instant.
 const SETTLE_DELAY: Duration = Duration::from_millis(500);
 /// Techo del bloqueo de ppoll: los eventos despiertan el hilo al instante;
 /// el timeout solo gobierna cada cuánto se mira desconexión y batería.
@@ -149,52 +150,108 @@ pub fn spawn_reader(cfg: ReaderConfig, tx: Sender<BackendMsg>) -> thread::JoinHa
         .expect("no se pudo crear el hilo lector")
 }
 
-fn reader_loop(cfg: ReaderConfig, tx: Sender<BackendMsg>) {
-    loop {
-        if find_devices(&cfg.keymap).is_empty() {
-            // Sin dispositivo: reescaneo periódico hasta que aparezca.
-            thread::sleep(RESCAN_INTERVAL);
-            continue;
+/// Reports changes in /dev/input, so that a dial is taken over as soon as it
+/// connects: until then its keys act on the desktop.
+struct NodeWatch(OwnedFd);
+
+impl NodeWatch {
+    fn new() -> std::io::Result<Self> {
+        // SAFETY: plain syscall; the result is checked before taking ownership.
+        let fd = unsafe { libc::inotify_init1(libc::IN_NONBLOCK | libc::IN_CLOEXEC) };
+        if fd == -1 {
+            return Err(std::io::Error::last_os_error());
         }
-        // The nodes of one dial don't all appear at the same instant.
-        thread::sleep(SETTLE_DELAY);
+        // SAFETY: fd is valid and nobody else owns it.
+        let fd = unsafe { OwnedFd::from_raw_fd(fd) };
+        // IN_ATTRIB: a new node can't be opened until udev sets its permissions.
+        let events = libc::IN_CREATE | libc::IN_ATTRIB;
+        // SAFETY: valid fd and NUL-terminated path.
+        let watch =
+            unsafe { libc::inotify_add_watch(fd.as_raw_fd(), c"/dev/input".as_ptr(), events) };
+        if watch == -1 {
+            return Err(std::io::Error::last_os_error());
+        }
+        Ok(Self(fd))
+    }
+
+    /// Discards the pending notifications.
+    fn drain(&self) {
+        let mut buf = [0u8; 4096];
+        // SAFETY: the buffer is valid for its whole length.
+        while unsafe { libc::read(self.0.as_raw_fd(), buf.as_mut_ptr().cast(), buf.len()) } > 0 {}
+    }
+
+    fn wait(&self, timeout: Duration) {
+        let mut fd = poll_fd(&self.0);
+        // SAFETY: a single valid pollfd.
+        unsafe { libc::poll(&mut fd, 1, timeout.as_millis() as libc::c_int) };
+        self.drain();
+    }
+}
+
+fn poll_fd(fd: &impl AsRawFd) -> libc::pollfd {
+    libc::pollfd {
+        fd: fd.as_raw_fd(),
+        events: libc::POLLIN,
+        revents: 0,
+    }
+}
+
+fn take_over(path: &Path, device: &mut Device, exclusive_grab: bool) {
+    tracing::info!(?path, name = device.name(), "dial encontrado");
+
+    if exclusive_grab {
+        if let Err(e) = device.grab() {
+            tracing::warn!("EVIOCGRAB falló: {e} (¿permisos? ver README, regla udev)");
+        }
+    }
+
+    // evdev 0.12 no expone set_nonblocking: fcntl directo sobre el fd.
+    // SAFETY: fd válido y abierto; F_SETFL con O_NONBLOCK es seguro.
+    if unsafe { libc::fcntl(device.as_raw_fd(), libc::F_SETFL, libc::O_NONBLOCK) } == -1 {
+        tracing::warn!("no se pudo poner el fd en non-blocking");
+    }
+}
+
+fn send_battery(address: Option<&str>, tx: &Sender<BackendMsg>) -> bool {
+    let level = address.and_then(bluez_battery).or_else(abs_misc_battery);
+    if let Some(pct) = level {
+        let _ = tx.send_blocking(BackendMsg::Battery(pct));
+    }
+    level.is_some()
+}
+
+fn reader_loop(cfg: ReaderConfig, tx: Sender<BackendMsg>) {
+    let watch = NodeWatch::new()
+        .inspect_err(|e| tracing::warn!("no se puede vigilar /dev/input: {e}"))
+        .ok();
+    loop {
         let mut devices = find_devices(&cfg.keymap);
         let Some((_, first)) = devices.first() else {
+            match &watch {
+                Some(watch) => watch.wait(RESCAN_INTERVAL),
+                None => thread::sleep(RESCAN_INTERVAL),
+            }
             continue;
         };
         let name = first.name().unwrap_or("Ulanzi Dial").to_string();
         let model = Model::from_device_name(&name).unwrap_or_default();
         let address = first.unique_name().map(str::to_string);
-        let usb = first.input_id().bus_type() == BusType::BUS_USB;
+        let bus = first.input_id().bus_type();
+        let usb = bus == BusType::BUS_USB;
 
         for (path, device) in &mut devices {
-            tracing::info!(?path, name = device.name(), "dial encontrado");
-
-            if cfg.exclusive_grab {
-                if let Err(e) = device.grab() {
-                    tracing::warn!("EVIOCGRAB falló: {e} (¿permisos? ver README, regla udev)");
-                }
-            }
-
-            // evdev 0.12 no expone set_nonblocking: fcntl directo sobre el fd.
-            // SAFETY: fd válido y abierto; F_SETFL con O_NONBLOCK es seguro.
-            if unsafe { libc::fcntl(device.as_raw_fd(), libc::F_SETFL, libc::O_NONBLOCK) } == -1 {
-                tracing::warn!("no se pudo poner el fd en non-blocking");
-            }
+            take_over(path, device, cfg.exclusive_grab);
         }
 
         let _ = tx.send_blocking(BackendMsg::Connected { name, model, usb });
-        let read_battery = || {
-            let level = address
-                .as_deref()
-                .and_then(bluez_battery)
-                .or_else(abs_misc_battery);
-            if let Some(pct) = level {
-                let _ = tx.send_blocking(BackendMsg::Battery(pct));
-            }
-            level.is_some()
-        };
-        let mut battery_known = read_battery();
+        // BlueZ can be slow to answer while the dial connects: the first read
+        // must not hold up the events.
+        {
+            let (address, tx) = (address.clone(), tx.clone());
+            thread::spawn(move || send_battery(address.as_deref(), &tx));
+        }
+        let mut battery_known = false;
         let mut last_battery = std::time::Instant::now();
 
         let mut decoder = Decoder::new(cfg.keymap.clone());
@@ -203,14 +260,9 @@ fn reader_loop(cfg: ReaderConfig, tx: Sender<BackendMsg>) {
         // hasta que llegan eventos o vence el timeout (batería y
         // desconexión). El sondeo de 25 ms eran ~40 despertares por segundo
         // con el dial conectado aunque no pasara nada.
-        let mut fds: Vec<libc::pollfd> = devices
-            .iter()
-            .map(|(_, device)| libc::pollfd {
-                fd: device.as_raw_fd(),
-                events: libc::POLLIN,
-                revents: 0,
-            })
-            .collect();
+        let mut fds: Vec<libc::pollfd> =
+            devices.iter().map(|(_, device)| poll_fd(device)).collect();
+        fds.extend(watch.as_ref().map(|watch| poll_fd(&watch.0)));
 
         // Bucle de lectura hasta que el dispositivo desaparece o da error.
         'read: loop {
@@ -247,6 +299,20 @@ fn reader_loop(cfg: ReaderConfig, tx: Sender<BackendMsg>) {
                 }
             }
 
+            // The nodes of one dial don't all appear at the same instant.
+            if let Some(watch) = watch.as_ref().filter(|_| fds[devices.len()].revents != 0) {
+                watch.drain();
+                for (path, mut device) in find_devices(&cfg.keymap) {
+                    if device.input_id().bus_type() == bus
+                        && devices.iter().all(|(known, _)| *known != path)
+                    {
+                        take_over(&path, &mut device, cfg.exclusive_grab);
+                        fds.insert(devices.len(), poll_fd(&device));
+                        devices.push((path, device));
+                    }
+                }
+            }
+
             // Detección de desconexión por desaparición del nodo.
             if devices.iter().any(|(path, _)| !path.exists()) {
                 break 'read;
@@ -260,7 +326,7 @@ fn reader_loop(cfg: ReaderConfig, tx: Sender<BackendMsg>) {
             };
             if !usb && last_battery.elapsed() >= interval {
                 last_battery = std::time::Instant::now();
-                battery_known = read_battery();
+                battery_known = send_battery(address.as_deref(), &tx);
             }
         }
 
@@ -268,6 +334,8 @@ fn reader_loop(cfg: ReaderConfig, tx: Sender<BackendMsg>) {
             let _ = device.ungrab();
         }
         let _ = tx.send_blocking(BackendMsg::Disconnected);
+        drop(devices);
+        thread::sleep(SETTLE_DELAY);
     }
 }
 
