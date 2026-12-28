@@ -279,6 +279,8 @@ pub fn build_ui(app: &adw::Application) {
             }
         });
     }
+
+    window.present();
 }
 
 fn handle_event(
