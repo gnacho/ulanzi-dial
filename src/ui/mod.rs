@@ -1,12 +1,17 @@
 //! Ensamblado de la ventana principal y cableado backend ↔ UI.
 
+pub mod app_dialog;
+pub mod apps;
 pub mod chord_dialog;
 pub mod control_map;
 pub mod device_page;
 pub mod general_page;
 pub mod hud;
+pub mod light_group;
+pub mod menu_entry;
 
 use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 use std::rc::Rc;
 
 use adw::prelude::*;
@@ -16,8 +21,15 @@ use libadwaita as adw;
 use crate::backend::actions::{Action, ActionExecutor};
 use crate::backend::decoder::DialEvent;
 use crate::backend::device::{self, BackendMsg, ReaderConfig};
-use crate::config::{Config, VolumeMode};
+use crate::backend::gesture::{Gesture, PressTracker, Step};
+use crate::backend::keymap::{ButtonId, Model};
+use crate::backend::light::{self, Request, Route};
+use crate::config::{Config, Slot, VolumeMode};
+use crate::i18n::{gettext, gettext_f};
 use control_map::Highlight;
+
+/// How many recent applications are listed before the rest.
+const RECENT_APPS: usize = 5;
 
 /// Estado compartido entre la UI y el reenviador de eventos del backend.
 struct Shared {
@@ -27,13 +39,17 @@ struct Shared {
     executor_toasted: Cell<bool>,
     /// Valor sintético 0-100 para el HUD (volumen/brillo/zoom).
     hud_value: Cell<i32>,
+    presses: RefCell<HashMap<ButtonId, PressTracker>>,
     overlay: adw::ToastOverlay,
     banner: adw::Banner,
 }
 
 impl Shared {
     fn toast(&self, msg: impl Into<String>) {
-        self.overlay.add_toast(adw::Toast::new(&msg.into()));
+        // With the window hidden they would pile up until it is opened.
+        if self.overlay.is_mapped() {
+            self.overlay.add_toast(adw::Toast::new(&msg.into()));
+        }
     }
 
     fn with_executor<R>(&self, f: impl FnOnce(&mut ActionExecutor) -> R) -> Option<R> {
@@ -48,16 +64,23 @@ impl Shared {
                     tracing::warn!("uinput no disponible: {e}");
                     // Sin esta bandera, cada tecla del dial sacaba un toast
                     // nuevo mientras /dev/uinput siguiera inaccesible.
-                    if !self.executor_toasted.replace(true) {
-                        self.toast(
-                            "No se pudo crear el dispositivo virtual (revisa permisos de /dev/uinput)",
-                        );
+                    if self.overlay.is_mapped() && !self.executor_toasted.replace(true) {
+                        self.toast(gettext("Could not create the virtual device (check the permissions of /dev/uinput)"));
                     }
                     return None;
                 }
             }
         }
         slot.as_mut().map(f)
+    }
+}
+
+fn disconnected_hint(model: Model) -> String {
+    match model {
+        Model::D100H => {
+            gettext("Dial disconnected. Turn on the D100H and hold down the pairing button.")
+        }
+        Model::D100N => gettext("Dial disconnected. To pair it over Bluetooth, hold the red button and the dial for 5 seconds."),
     }
 }
 
@@ -85,18 +108,11 @@ fn load_css() {
             box-shadow: 0 0 0 3px alpha(@accent_color, 0.35);
         }
         .ctl-name { font-size: 11px; font-weight: bold; opacity: 0.6; }
-        .ctl-mode {
-            font-size: 10px; font-weight: bold;
-            color: @accent_color;
-            background: alpha(@accent_color, 0.12);
-            border-radius: 5px;
-            padding: 1px 5px;
-        }
-        .dev-photo {
-            background: white;
-            border-radius: 14px;
-            border: 1px solid @borders;
-        }
+        .ctl-own > button:not(:checked) label, .ctl-own > button:not(:checked) image { color: @accent_color; }
+        .ctl-inherited > button label, .ctl-inherited > button image { opacity: 0.6; }
+        ctl-reset { border-radius: 6px; padding: 1px; color: @accent_color; }
+        ctl-reset:hover { background: alpha(@accent_color, 0.2); }
+        ctl-reset:focus-visible { outline: 2px solid @accent_color; }
         .hud-window {
             background: alpha(black, 0.85);
             color: white;
@@ -115,7 +131,9 @@ fn load_css() {
     }
 }
 
-pub fn build_ui(app: &adw::Application) {
+/// Shows the window, building it first if needed. With `background` it stays
+/// hidden and the dial works all the same.
+pub fn activate(app: &adw::Application, background: bool) {
     // Con la app ya abierta, un clic en el icono reenvía activate: trae la
     // ventana existente al frente en vez de construir otra (sin esta guarda,
     // cada activate montaba un lector, una ventana y una suscripción D-Bus
@@ -128,6 +146,10 @@ pub fn build_ui(app: &adw::Application) {
     load_css();
 
     let config = Config::load();
+    if config.autostart {
+        // Refreshes entries written by older versions or from another path.
+        general_page::set_autostart(true);
+    }
 
     // --- backend ---
     let (tx, rx) = async_channel::unbounded::<BackendMsg>();
@@ -136,12 +158,15 @@ pub fn build_ui(app: &adw::Application) {
             keymap: config.keymap(),
             exclusive_grab: config.exclusive_grab,
         },
-        tx,
+        tx.clone(),
     );
+    let light_requests = light::spawn(tx);
 
     // --- ventana ---
     let window = adw::ApplicationWindow::new(app);
     window.set_title(Some("Ulanzi Dial"));
+    // The hidden window keeps the application, and so the dial, running.
+    window.set_hide_on_close(true);
     // Ancha y no demasiado alta: tres columnas y tres filas de tarjetas.
     window.set_default_size(1020, 760);
     window.set_resizable(false); // el mapa se compone en un Grid de tamaño fijo
@@ -149,32 +174,22 @@ pub fn build_ui(app: &adw::Application) {
     let toolbar = adw::ToolbarView::new();
     let header = adw::HeaderBar::new();
 
-    // Menú de la derecha: Acerca de.
-    let about_action = gtk::gio::SimpleAction::new("about", None);
+    // Menú de la derecha.
+    let quit_action = gtk::gio::SimpleAction::new("quit", None);
     {
-        let window = window.clone();
-        about_action.connect_activate(move |_, _| {
-            let about = adw::AboutWindow::builder()
-                .application_name("Ulanzi Dial")
-                .application_icon("dev.ulanzi.dial")
-                .version(env!("CARGO_PKG_VERSION"))
-                .developer_name("gnacho")
-                .website("https://github.com/gnacho/ulanzi-dial")
-                .issue_url("https://github.com/gnacho/ulanzi-dial/issues")
-                .license_type(gtk::License::Gpl30)
-                .build();
-            about.set_transient_for(Some(&window));
-            about.present();
-        });
+        let app = app.clone();
+        quit_action.connect_activate(move |_, _| app.quit());
     }
-    app.add_action(&about_action);
-    let about_menu = gtk::gio::Menu::new();
-    about_menu.append(Some("Acerca de"), Some("app.about"));
-    let about_btn = gtk::MenuButton::new();
-    about_btn.set_icon_name("open-menu-symbolic");
-    about_btn.set_tooltip_text(Some("Acerca de Ulanzi Dial"));
-    about_btn.set_menu_model(Some(&about_menu));
-    header.pack_end(&about_btn);
+    app.add_action(&quit_action);
+    app.set_accels_for_action("app.quit", &["<Control>q"]);
+    let menu = gtk::gio::Menu::new();
+    menu.append(Some(&gettext("About")), Some("app.about"));
+    menu.append(Some(&gettext("Quit")), Some("app.quit"));
+    let menu_btn = gtk::MenuButton::new();
+    menu_btn.set_icon_name("open-menu-symbolic");
+    menu_btn.set_tooltip_text(Some(&gettext("Main menu")));
+    menu_btn.set_menu_model(Some(&menu));
+    header.pack_end(&menu_btn);
 
     let stack = adw::ViewStack::new();
     let switcher = adw::ViewSwitcher::new();
@@ -184,9 +199,7 @@ pub fn build_ui(app: &adw::Application) {
     toolbar.add_top_bar(&header);
 
     let banner = adw::Banner::default();
-    banner.set_title(
-        "Dial desconectado. Enciende el D100H y mantén pulsado el botón de emparejamiento.",
-    );
+    banner.set_title(&disconnected_hint(config.model));
     toolbar.add_top_bar(&banner);
 
     let overlay = adw::ToastOverlay::new();
@@ -198,45 +211,117 @@ pub fn build_ui(app: &adw::Application) {
         executor: RefCell::new(None),
         executor_toasted: Cell::new(false),
         hud_value: Cell::new(45),
+        presses: RefCell::new(HashMap::new()),
         overlay: overlay.clone(),
         banner: banner.clone(),
     });
 
-    // --- páginas ---
-    let toast_cb = {
+    let about_action = gtk::gio::SimpleAction::new("about", None);
+    {
+        let window = window.clone();
         let shared = shared.clone();
-        move |msg: String| shared.toast(msg)
-    };
+        about_action.connect_activate(move |_, _| {
+            let model = shared.config.borrow().model;
+            let about = adw::AboutWindow::builder()
+                .application_name("Ulanzi Dial")
+                .application_icon(menu_entry::icon(model))
+                .version(env!("CARGO_PKG_VERSION"))
+                .developer_name("gnacho")
+                .website("https://github.com/gnacho/ulanzi-dial")
+                .issue_url("https://github.com/gnacho/ulanzi-dial/issues")
+                .license_type(gtk::License::Gpl30)
+                .build();
+            about.set_transient_for(Some(&window));
+            about.present();
+        });
+    }
+    app.add_action(&about_action);
+
+    menu_entry::refresh(shared.config.borrow().model);
+
+    // --- páginas ---
     let device = device_page::DevicePage::new(shared.config.clone(), {
         let shared = shared.clone();
         move |msg| shared.toast(msg)
     });
-    let device_tab = stack.add_titled(&device.borrow().widget, Some("device"), "Dispositivo");
-    device_tab.set_icon_name(Some("multimedia-volume-control-symbolic"));
+    let device_tab = stack.add_titled(&device.borrow().widget, Some("device"), &gettext("Device"));
+    device_tab.set_icon_name(Some("input-keyboard-symbolic"));
+
+    let hud = hud::Hud::new();
 
     // Perfiles por aplicación: la extensión de GNOME publica la ventana activa.
+    let recent: Rc<RefCell<Vec<String>>> = Rc::default();
     {
         let shared = shared.clone();
-        let device = device.clone();
+        let hud = hud.clone();
+        let recent = recent.clone();
+        let apps = Rc::new(RefCell::new(apps::Apps::load()));
+        let monitor = gtk::gio::AppInfoMonitor::get();
+        monitor.connect_changed({
+            let apps = apps.clone();
+            move |_| *apps.borrow_mut() = apps::Apps::load()
+        });
         crate::backend::focus::spawn_watcher(move |app| {
-            let changed = shared.config.borrow_mut().set_active_app(app);
-            if !changed {
-                return;
+            // Emits only while someone holds it.
+            let _ = &monitor;
+            // Profiles written by hand may use the id as reported.
+            let app = app.map(
+                |id| match shared.config.borrow().profiles.contains_key(&id) {
+                    true => id,
+                    false => apps.borrow().resolve(&id),
+                },
+            );
+            if app.as_deref() == Some(crate::APP_ID) {
+                // The HUD can take the focus while the wheel turns: the
+                // application behind it is still the one in use.
+                if hud.is_visible() {
+                    return;
+                }
+            } else if let Some(app) = &app {
+                let mut recent = recent.borrow_mut();
+                let app = apps.borrow().resolve(app);
+                recent.retain(|id| *id != app);
+                recent.insert(0, app);
+                recent.truncate(RECENT_APPS);
             }
-            device.borrow().map.refresh();
-            let key = shared.config.borrow().current_profile_key().cloned();
-            match key {
-                Some(name) => shared.toast(format!("Perfil: {name}")),
-                None => shared.toast("Perfil global".to_string()),
-            }
+            shared.config.borrow_mut().set_active_app(app);
         });
     }
 
-    let general = general_page::build(shared.config.clone(), toast_cb, {
-        let device = device.clone();
-        move || device.borrow().map.refresh()
+    let light = light_group::LightGroup::new({
+        let requests = light_requests.clone();
+        let config = shared.config.clone();
+        move |light| {
+            {
+                let mut config = config.borrow_mut();
+                config.light = Some(light);
+                config.save();
+            }
+            let _ = requests.send(Request::Set(light));
+        }
     });
-    let general_tab = stack.add_titled(&general, Some("general"), "General");
+    let general = general_page::build(
+        shared.config.clone(),
+        recent,
+        &light.widget,
+        {
+            let overlay = overlay.clone();
+            move |toast| overlay.add_toast(toast)
+        },
+        {
+            let device = device.clone();
+            let stack = stack.clone();
+            move |app| {
+                device.borrow().edit(app);
+                stack.set_visible_child_name("device");
+            }
+        },
+        {
+            let device = device.clone();
+            move || device.borrow().refresh_apps()
+        },
+    );
+    let general_tab = stack.add_titled(&general, Some("general"), &gettext("General"));
     general_tab.set_icon_name(Some("emblem-system-symbolic"));
 
     // Alto fijo: el contenido se compone a tamaño constante; si algún tema lo
@@ -250,8 +335,6 @@ pub fn build_ui(app: &adw::Application) {
     // Sin botón de "Buscar": el hilo lector reescanea /dev/input cada
     // segundo y el banner se oculta solo al reconectar el dial.
 
-    let hud = hud::Hud::new();
-
     // --- reenviador backend → UI ---
     {
         let shared = shared.clone();
@@ -260,25 +343,58 @@ pub fn build_ui(app: &adw::Application) {
         gtk::glib::spawn_future_local(async move {
             while let Ok(msg) = rx.recv().await {
                 match msg {
-                    BackendMsg::Connected(name) => {
+                    BackendMsg::Connected {
+                        name,
+                        model,
+                        usb,
+                        address,
+                    } => {
+                        let route = match address {
+                            _ if usb => Some(Route::Usb),
+                            address => address.map(Route::Bluetooth),
+                        };
+                        if let (Model::D100N, Some(route)) = (model, route) {
+                            let _ = light_requests
+                                .send(Request::Connect(route, shared.config.borrow().light));
+                        }
+                        if shared.config.borrow().model != model {
+                            let mut cfg = shared.config.borrow_mut();
+                            cfg.model = model;
+                            cfg.save();
+                        }
+                        menu_entry::update(model);
+                        shared.banner.set_title(&disconnected_hint(model));
+                        device.borrow_mut().set_model(model);
                         shared.banner.set_revealed(false);
-                        device.borrow_mut().set_connected(true);
-                        shared.toast(format!("{name} conectado"));
+                        device.borrow_mut().set_connected(usb);
+                        shared.toast(gettext_f("{name} connected", &[("name", &name)]));
                     }
                     BackendMsg::Disconnected => {
+                        for press in shared.presses.borrow_mut().values_mut() {
+                            press.cancel();
+                        }
                         shared.banner.set_revealed(true);
-                        device.borrow_mut().set_connected(false);
-                        shared.toast("Dial desconectado");
+                        let _ = light_requests.send(Request::Disconnect);
+                        light.show(None);
+                        device.borrow_mut().set_disconnected();
+                        shared.toast(gettext("Dial disconnected"));
                     }
                     BackendMsg::Battery(pct) => {
                         device.borrow_mut().set_battery(pct);
                     }
+                    // It can arrive after the dial has gone.
+                    BackendMsg::Light(state) if !shared.banner.is_revealed() => light.show(state),
+                    BackendMsg::Light(_) => {}
                     BackendMsg::Event(ev) => {
                         handle_event(&shared, &device, &hud, ev);
                     }
                 }
             }
         });
+    }
+
+    if !background {
+        window.present();
     }
 }
 
@@ -292,7 +408,7 @@ fn handle_event(
 
     match ev {
         DialEvent::Rotate { steps } => {
-            let action = cfg.dial_rotate.clone();
+            let action = cfg.action_for(Slot::DialRotate);
             let detents = if cfg.invert { -steps } else { steps };
             // La sensibilidad solo tiene sentido en las acciones continuas:
             // aplicada al volumen multiplicaba cada muesca por cinco.
@@ -340,17 +456,50 @@ fn handle_event(
             device.borrow().map.highlight(Highlight::DialRotate);
         }
         DialEvent::DialPress => {
-            let action = cfg.dial_press.clone();
+            let action = cfg.action_for(Slot::DialPress);
             drop(cfg);
             shared.with_executor(|exec| exec.press(&action));
             device.borrow().map.highlight(Highlight::DialPress);
         }
         DialEvent::ButtonPress(id) => {
-            let action = cfg.press_for(id);
+            let assigned = |gesture| cfg.action_for(Slot::Button(id, gesture)) != Action::None;
+            let (long, double) = (assigned(Gesture::LongPress), assigned(Gesture::DoublePress));
             drop(cfg);
-            shared.with_executor(|exec| exec.press(&action));
             device.borrow().map.highlight(Highlight::Button(id));
+            let step = shared
+                .presses
+                .borrow_mut()
+                .entry(id)
+                .or_default()
+                .press(long, double);
+            follow_press(shared, id, step);
         }
-        DialEvent::ButtonRelease(_) => {}
+        DialEvent::ButtonRelease(id) => {
+            drop(cfg);
+            let step = shared.presses.borrow_mut().entry(id).or_default().release();
+            follow_press(shared, id, step);
+        }
+    }
+}
+
+fn follow_press(shared: &Rc<Shared>, id: ButtonId, step: Step) {
+    match step {
+        Step::Nothing => {}
+        Step::Fire(gesture) => {
+            let action = shared.config.borrow().action_for(Slot::Button(id, gesture));
+            shared.with_executor(|exec| exec.press(&action));
+        }
+        Step::Wait(time, serial) => {
+            let shared = shared.clone();
+            gtk::glib::timeout_add_local_once(time, move || {
+                let step = shared
+                    .presses
+                    .borrow_mut()
+                    .entry(id)
+                    .or_default()
+                    .timeout(serial);
+                follow_press(&shared, id, step);
+            });
+        }
     }
 }

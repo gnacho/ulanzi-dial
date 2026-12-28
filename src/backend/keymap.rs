@@ -12,6 +12,37 @@
 use evdev::Key;
 use serde::{Deserialize, Serialize};
 
+use crate::i18n::gettext;
+
+/// Supported dials. They share one key map: no control of one emits a key that
+/// means something else on the other.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Model {
+    #[default]
+    D100H,
+    D100N,
+}
+
+impl Model {
+    /// The evdev names start with "Ulanzi Dial" (D100H) or "Dial Mini" (D100N).
+    pub fn from_device_name(name: &str) -> Option<Self> {
+        if name.starts_with("Ulanzi Dial") {
+            Some(Model::D100H)
+        } else if name.starts_with("Dial Mini") {
+            Some(Model::D100N)
+        } else {
+            None
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Model::D100H => "Ulanzi Dial D100H",
+            Model::D100N => "Ulanzi Dial Mini D100N",
+        }
+    }
+}
+
 /// Identidad lógica de cada botón físico.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ButtonId {
@@ -22,18 +53,21 @@ pub enum ButtonId {
     SideLeftLower,
     SideRightUpper,
     SideRightLower,
+    /// The only button of the D100N.
+    Pop,
 }
 
 impl ButtonId {
-    pub fn label(self) -> &'static str {
+    pub fn label(self) -> String {
         match self {
-            ButtonId::TopLeft => "Superior izquierdo",
-            ButtonId::TopCenter => "Superior central",
-            ButtonId::TopRight => "Superior derecho",
-            ButtonId::SideLeftUpper => "Lateral izq. · arriba",
-            ButtonId::SideLeftLower => "Lateral izq. · abajo",
-            ButtonId::SideRightUpper => "Lateral der. · arriba",
-            ButtonId::SideRightLower => "Lateral der. · abajo",
+            ButtonId::TopLeft => gettext("Top left"),
+            ButtonId::TopCenter => gettext("Top center"),
+            ButtonId::TopRight => gettext("Top right"),
+            ButtonId::SideLeftUpper => gettext("Left side · upper"),
+            ButtonId::SideLeftLower => gettext("Left side · lower"),
+            ButtonId::SideRightUpper => gettext("Right side · upper"),
+            ButtonId::SideRightLower => gettext("Right side · lower"),
+            ButtonId::Pop => gettext("Red button"),
         }
     }
 }
@@ -150,6 +184,8 @@ impl Default for KeyMap {
                 (ButtonId::SideLeftLower, KeyCombo::ctrl(Key::KEY_C)),
                 (ButtonId::SideRightUpper, KeyCombo::ctrl(Key::KEY_Y)),
                 (ButtonId::SideRightLower, KeyCombo::ctrl(Key::KEY_Z)),
+                // D100N.
+                (ButtonId::Pop, KeyCombo::plain(Key::KEY_LEFTMETA)),
             ],
         }
     }

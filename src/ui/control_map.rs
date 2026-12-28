@@ -16,56 +16,115 @@ use libadwaita as adw;
 use libadwaita::prelude::*;
 
 use crate::backend::actions::{self, Action};
-use crate::backend::keymap::ButtonId;
-use crate::config::Config;
-
-const DEVICE_PNG: &[u8] = include_bytes!("../../assets/device.png");
+use crate::backend::gesture::Gesture;
+use crate::backend::keymap::{ButtonId, Model};
+use crate::config::{Config, Slot};
+use crate::i18n::gettext;
 
 /// Lienzo del mapa, en píxeles lógicos.
 const CANVAS_W: f64 = 960.0;
 const CANVAS_H: f64 = 542.0;
 
-/// Foto frontal dentro del lienzo (aspecto 316x348).
-const PHOTO_X: f64 = 330.0;
-const PHOTO_Y: f64 = 120.0;
-const PHOTO_W: f64 = 300.0;
-const PHOTO_H: f64 = 330.0;
-
 const CARD_W: i32 = 290;
 
-/// Punto de un control expresado en fracciones de la foto (0..1). Sacado de
-/// la foto real: tres botones en la franja superior, dos pulsadores en cada
-/// canto lateral y la rueda en el centro.
-fn dot(fx: f64, fy: f64) -> (f64, f64) {
-    (PHOTO_X + fx * PHOTO_W, PHOTO_Y + fy * PHOTO_H)
+/// Where a control is on the picture and where its card goes.
+struct Control {
+    target: Highlight,
+    /// Fractions of the picture (0..1).
+    dot: (f64, f64),
+    /// Canvas position, around the picture and not over it.
+    card: (f64, f64),
 }
 
-fn dots() -> Vec<(Highlight, (f64, f64))> {
-    vec![
-        (Highlight::Button(ButtonId::TopLeft), dot(0.17, 0.11)),
-        (Highlight::Button(ButtonId::TopCenter), dot(0.50, 0.11)),
-        (Highlight::Button(ButtonId::TopRight), dot(0.83, 0.11)),
-        (Highlight::Button(ButtonId::SideLeftUpper), dot(0.05, 0.37)),
-        (Highlight::Button(ButtonId::SideLeftLower), dot(0.05, 0.59)),
-        (Highlight::Button(ButtonId::SideRightUpper), dot(0.95, 0.37)),
-        (Highlight::Button(ButtonId::SideRightLower), dot(0.95, 0.59)),
-        (Highlight::DialRotate, dot(0.31, 0.78)),
-        (Highlight::DialPress, dot(0.50, 0.59)),
-    ]
+const fn control(target: Highlight, dot: (f64, f64), card: (f64, f64)) -> Control {
+    Control { target, dot, card }
 }
 
-/// Posición de cada tarjeta en el lienzo. Alrededor de la foto, no encima.
-const CARD_POS: &[(Highlight, f64, f64)] = &[
-    (Highlight::Button(ButtonId::TopLeft), 6.0, 6.0),
-    (Highlight::Button(ButtonId::TopCenter), 335.0, 6.0),
-    (Highlight::Button(ButtonId::TopRight), 664.0, 6.0),
-    (Highlight::Button(ButtonId::SideLeftUpper), 6.0, 176.0),
-    (Highlight::Button(ButtonId::SideLeftLower), 6.0, 330.0),
-    (Highlight::Button(ButtonId::SideRightUpper), 664.0, 176.0),
-    (Highlight::Button(ButtonId::SideRightLower), 664.0, 330.0),
-    (Highlight::DialRotate, 167.0, 470.0),
-    (Highlight::DialPress, 503.0, 470.0),
-];
+struct Layout {
+    png: &'static [u8],
+    /// Picture position and size on the canvas.
+    origin: (f64, f64),
+    size: (f64, f64),
+    controls: &'static [Control],
+}
+
+impl Layout {
+    fn dots(&self) -> HashMap<Highlight, (f64, f64)> {
+        self.controls
+            .iter()
+            .map(|c| {
+                let x = self.origin.0 + c.dot.0 * self.size.0;
+                let y = self.origin.1 + c.dot.1 * self.size.1;
+                (c.target, (x, y))
+            })
+            .collect()
+    }
+}
+
+/// Puntos sacados del dibujo: tres botones en la franja superior, dos
+/// pulsadores en cada canto lateral y la rueda en el centro.
+static D100H: Layout = Layout {
+    png: include_bytes!("../../assets/device-d100h.png"),
+    origin: (315.0, 112.0),
+    size: (330.0, 330.0),
+    controls: &[
+        control(
+            Highlight::Button(ButtonId::TopLeft),
+            (0.23, 0.18),
+            (6.0, 6.0),
+        ),
+        control(
+            Highlight::Button(ButtonId::TopCenter),
+            (0.50, 0.18),
+            (335.0, 6.0),
+        ),
+        control(
+            Highlight::Button(ButtonId::TopRight),
+            (0.77, 0.18),
+            (664.0, 6.0),
+        ),
+        control(
+            Highlight::Button(ButtonId::SideLeftUpper),
+            (0.08, 0.445),
+            (6.0, 190.0),
+        ),
+        control(
+            Highlight::Button(ButtonId::SideLeftLower),
+            (0.08, 0.675),
+            (6.0, 325.0),
+        ),
+        control(
+            Highlight::Button(ButtonId::SideRightUpper),
+            (0.92, 0.445),
+            (664.0, 190.0),
+        ),
+        control(
+            Highlight::Button(ButtonId::SideRightLower),
+            (0.92, 0.675),
+            (664.0, 325.0),
+        ),
+        control(Highlight::DialRotate, (0.30, 0.82), (167.0, 470.0)),
+        control(Highlight::DialPress, (0.50, 0.617), (503.0, 470.0)),
+    ],
+};
+
+static D100N: Layout = Layout {
+    png: include_bytes!("../../assets/device-d100n.png"),
+    origin: (330.0, 100.0),
+    size: (300.0, 300.0),
+    controls: &[
+        control(Highlight::Button(ButtonId::Pop), (0.18, 0.82), (6.0, 247.0)),
+        control(Highlight::DialRotate, (0.75, 0.33), (664.0, 165.0)),
+        control(Highlight::DialPress, (0.50, 0.50), (664.0, 312.0)),
+    ],
+};
+
+fn layout(model: Model) -> &'static Layout {
+    match model {
+        Model::D100H => &D100H,
+        Model::D100N => &D100N,
+    }
+}
 
 /// Qué tarjeta resaltar cuando llega un evento real del dial.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -87,11 +146,7 @@ pub struct ControlMap {
     cards: Rc<RefCell<HashMap<Highlight, gtk::Box>>>,
     transient: Rc<RefCell<Option<Highlight>>>,
     overlay: gtk::DrawingArea,
-    config: Rc<RefCell<Config>>,
-    dropdowns: Rc<RefCell<HashMap<ButtonId, gtk::DropDown>>>,
-    chord_ui: Rc<RefCell<HashMap<ButtonId, (gtk::Button, gtk::Label)>>>,
-    /// Activa durante refresh(): los desplegables repintan sin persistir.
-    updating: Rc<Cell<bool>>,
+    editor: Rc<Editor>,
 }
 
 fn texture(bytes: &'static [u8]) -> gtk::gdk::Texture {
@@ -99,12 +154,11 @@ fn texture(bytes: &'static [u8]) -> gtk::gdk::Texture {
         .expect("PNG de asset empaquetado")
 }
 
-fn picture(bytes: &'static [u8]) -> gtk::Picture {
-    let pic = gtk::Picture::for_paintable(&texture(bytes));
+fn picture(layout: &Layout) -> gtk::Picture {
+    let pic = gtk::Picture::for_paintable(&texture(layout.png));
     pic.set_can_target(false);
     pic.set_content_fit(gtk::ContentFit::Contain);
-    pic.set_size_request(PHOTO_W as i32, PHOTO_H as i32);
-    pic.add_css_class("dev-photo");
+    pic.set_size_request(layout.size.0 as i32, layout.size.1 as i32);
     pic
 }
 
@@ -117,7 +171,6 @@ fn accent(widget: &impl IsA<gtk::Widget>) -> gtk::gdk::RGBA {
         .unwrap_or_else(|| gtk::gdk::RGBA::new(0.21, 0.52, 0.89, 1.0))
 }
 
-/// Crea un desplegable plano con las opciones dadas y el callback de cambio.
 /// Texto del atajo tal como se ensena en la tarjeta. Las teclas multimedia
 /// se leen mejor con su nombre que con el codigo de evdev.
 fn chord_display(combo: &crate::backend::keymap::KeyCombo) -> String {
@@ -125,32 +178,27 @@ fn chord_display(combo: &crate::backend::keymap::KeyCombo) -> String {
     let plain = !combo.ctrl && !combo.shift && !combo.alt && !combo.logo;
     if plain {
         match combo.key {
-            Key::KEY_PLAYPAUSE => return "Play".to_string(),
-            Key::KEY_MUTE => return "Mudo".to_string(),
+            Key::KEY_PLAYPAUSE => return gettext("Play"),
+            Key::KEY_MUTE => return gettext("Muted"),
             _ => {}
         }
     }
     combo.label()
 }
 
-fn dropdown(
-    options: &'static [(Action, &'static str)],
-    current: &Action,
-    on_change: impl Fn(Action) + 'static,
-) -> gtk::DropDown {
-    let labels: Vec<&str> = options.iter().map(|(_, l)| *l).collect();
+/// Desplegable plano con las opciones dadas; `repaint` marca la actual.
+fn dropdown(options: &'static [(Action, &'static str)]) -> gtk::DropDown {
+    let labels: Vec<String> = options.iter().map(|(_, l)| gettext(*l)).collect();
+    let labels: Vec<&str> = labels.iter().map(String::as_str).collect();
     let dd = gtk::DropDown::from_strings(&labels);
-    dd.set_selected(actions::index_of(options, current));
     dd.add_css_class("flat");
-    dd.set_size_request(150, -1);
+    dd.set_size_request(100, -1);
     dd.set_hexpand(true);
-    dd.set_factory(Some(&icon_factory(options)));
-    dd.connect_selected_notify(move |dd| {
-        let idx = dd.selected() as usize;
-        if let Some((action, _)) = options.get(idx) {
-            on_change(action.clone());
-        }
-    });
+    dd.set_factory(Some(&icon_factory(options, gtk::pango::EllipsizeMode::End)));
+    dd.set_list_factory(Some(&icon_factory(
+        options,
+        gtk::pango::EllipsizeMode::None,
+    )));
     dd
 }
 
@@ -162,15 +210,15 @@ fn open_command_dialog(
 ) {
     let dialog = adw::MessageDialog::new(
         parent,
-        Some("Comando personalizado"),
-        Some("Se ejecuta con tu shell al pulsar el control."),
+        Some(&gettext("Custom command")),
+        Some(&gettext("Runs in your shell when you press the control.")),
     );
     let entry = gtk::Entry::new();
-    entry.set_placeholder_text(Some("notify-send \"Hola desde el dial\""));
+    entry.set_placeholder_text(Some(&gettext("notify-send \"Hello from the dial\"")));
     entry.set_width_chars(38);
     dialog.set_extra_child(Some(&entry));
-    dialog.add_response("cancel", "Cancelar");
-    dialog.add_response("save", "Guardar");
+    dialog.add_response("cancel", &gettext("Cancel"));
+    dialog.add_response("save", &gettext("Save"));
     dialog.set_response_appearance("save", adw::ResponseAppearance::Suggested);
     dialog.set_default_response(Some("save"));
     dialog.set_close_response("cancel");
@@ -194,15 +242,15 @@ fn open_command_dialog(
 
 /// Fábrica de items del desplegable: icono simbólico más etiqueta.
 ///
-/// Se usa en `factory`, no en `list-factory`: cuando `list-factory` no está
-/// puesta, GTK pinta con `factory` tanto el botón cerrado como la lista abierta,
-/// que es justo lo que pide #4. La etiqueta recorta con puntos suspensivos
-/// porque la más larga ("Ejecutar comando…", 133 px con Cantarell 11) ya no
-/// cabía en los 150 px del botón ni antes de añadir el icono.
-fn icon_factory(options: &'static [(Action, &'static str)]) -> gtk::SignalListItemFactory {
+/// The closed button has a fixed width, so its label is cut with an ellipsis;
+/// the open list has room to show it whole.
+fn icon_factory(
+    options: &'static [(Action, &'static str)],
+    ellipsize: gtk::pango::EllipsizeMode,
+) -> gtk::SignalListItemFactory {
     let factory = gtk::SignalListItemFactory::new();
 
-    factory.connect_setup(|_, object| {
+    factory.connect_setup(move |_, object| {
         let Some(item) = object.downcast_ref::<gtk::ListItem>() else {
             return;
         };
@@ -213,7 +261,7 @@ fn icon_factory(options: &'static [(Action, &'static str)]) -> gtk::SignalListIt
         label.set_xalign(0.0);
         // El botón cerrado mide 150 px y la etiqueta más larga no cabe: sin esto
         // el desplegable se ensancha y descuadra la tarjeta de 290 px.
-        label.set_ellipsize(gtk::pango::EllipsizeMode::End);
+        label.set_ellipsize(ellipsize);
         row.append(&image);
         row.append(&label);
         item.set_child(Some(&row));
@@ -245,7 +293,7 @@ fn icon_factory(options: &'static [(Action, &'static str)]) -> gtk::SignalListIt
         let text = string.string();
         let icon = options
             .iter()
-            .find(|(_, label)| *label == text.as_str())
+            .find(|(_, label)| gettext(*label) == text.as_str())
             .map(|(action, _)| action.icon())
             .unwrap_or("action-unavailable-symbolic");
         image.set_icon_name(Some(icon));
@@ -255,41 +303,250 @@ fn icon_factory(options: &'static [(Action, &'static str)]) -> gtk::SignalListIt
     factory
 }
 
-fn control_card(name: &str, rows: &[(&str, &gtk::Widget)]) -> gtk::Box {
-    let card = gtk::Box::new(gtk::Orientation::Vertical, 2);
-    card.add_css_class("ctl-card");
-    card.set_size_request(CARD_W, -1);
-    card.set_halign(gtk::Align::Fill);
+/// Actions of a control, each with its title.
+fn slots(target: Highlight) -> Vec<(Slot, String)> {
+    let button = |id, gesture| Slot::Button(id, gesture);
+    match target {
+        Highlight::DialRotate => vec![(Slot::DialRotate, gettext("Wheel · turn"))],
+        Highlight::DialPress => vec![(Slot::DialPress, gettext("Wheel · press"))],
+        Highlight::Button(id @ ButtonId::Pop) => vec![
+            (button(id, Gesture::Press), gettext("Red button · press")),
+            (
+                button(id, Gesture::DoublePress),
+                gettext("Red button · double press"),
+            ),
+            (
+                button(id, Gesture::LongPress),
+                gettext("Red button · long press"),
+            ),
+        ],
+        Highlight::Button(id) => vec![(button(id, Gesture::Press), id.label())],
+    }
+}
 
-    let title = gtk::Label::new(Some(name));
-    title.add_css_class("ctl-name");
-    title.set_xalign(0.0);
-    title.set_ellipsize(gtk::pango::EllipsizeMode::End);
-    title.set_max_width_chars(1);
-    card.append(&title);
+fn options(slot: Slot) -> &'static [(Action, &'static str)] {
+    match slot {
+        Slot::DialRotate => actions::rotate_options(),
+        Slot::DialPress | Slot::Button(..) => actions::press_options(),
+    }
+}
 
-    for (mode, widget) in rows {
-        let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-        let chip = gtk::Label::new(Some(mode));
-        chip.add_css_class("ctl-mode");
-        chip.set_valign(gtk::Align::Center);
-        row.append(&chip);
-        row.append(*widget);
-        card.append(&row);
+/// Widgets of one action.
+struct Row {
+    slot: Slot,
+    dropdown: gtk::DropDown,
+    /// Botón con el atajo de teclado actual; solo lo llevan los botones.
+    chord: Option<(gtk::Button, gtk::Label)>,
+    /// Shown while editing an application: the action is the global one…
+    inherited: gtk::Label,
+    /// …or its own, and this goes back to the global one.
+    reset: gtk::Button,
+}
+
+struct Editor {
+    config: Rc<RefCell<Config>>,
+    /// Application whose actions are shown; `None` is Global.
+    editing: Rc<RefCell<Option<String>>>,
+    rows: RefCell<Vec<Row>>,
+    on_toast: Rc<dyn Fn(String)>,
+    /// Activa durante repaint(): los desplegables cambian sin persistir.
+    updating: Cell<bool>,
+}
+
+impl Editor {
+    fn current(&self, slot: Slot) -> Action {
+        self.config
+            .borrow()
+            .action_in(self.editing.borrow().as_deref(), slot)
     }
 
-    card
+    fn set(&self, slot: Slot, title: &str, action: Action) {
+        {
+            let mut config = self.config.borrow_mut();
+            config.set_action(self.editing.borrow().as_deref(), slot, action.clone());
+            config.save();
+        }
+        self.repaint();
+        (self.on_toast)(format!("{title} → {}", action.label()));
+    }
+
+    fn reset(&self, slot: Slot) {
+        if let Some(app) = self.editing.borrow().as_deref() {
+            let mut config = self.config.borrow_mut();
+            config.reset_action(app, slot);
+            config.save();
+        }
+        self.repaint();
+    }
+
+    fn repaint(&self) {
+        self.updating.set(true);
+        let editing = self.editing.borrow();
+        for row in self.rows.borrow().iter() {
+            let action = self.current(row.slot);
+            // Un atajo guardado no tiene una entrada que lo represente: se
+            // deja sin selección y manda el botón de al lado.
+            row.dropdown.set_selected(match action {
+                Action::Chord(_) => gtk::INVALID_LIST_POSITION,
+                _ => actions::index_of(options(row.slot), &action),
+            });
+            if let Some((button, label)) = &row.chord {
+                let combo = action.shortcut();
+                button.set_sensitive(combo.is_some());
+                button.set_tooltip_text(Some(&match &combo {
+                    Some(_) => gettext("Record another keyboard shortcut"),
+                    None => gettext("This action does not run through a shortcut"),
+                }));
+                label.set_label(&match &combo {
+                    Some(combo) => chord_display(combo),
+                    None => gettext("No shortcut"),
+                });
+            }
+
+            let own = self
+                .config
+                .borrow()
+                .own_action(editing.as_deref(), row.slot)
+                .is_some();
+            row.reset.set_visible(editing.is_some() && own);
+            row.inherited.set_visible(editing.is_some() && !own);
+            for (class, on) in [
+                ("ctl-own", editing.is_some() && own),
+                ("ctl-inherited", editing.is_some() && !own),
+            ] {
+                if on {
+                    row.dropdown.add_css_class(class);
+                } else {
+                    row.dropdown.remove_css_class(class);
+                }
+            }
+        }
+        self.updating.set(false);
+    }
+
+    fn add_row(self: &Rc<Self>, card: &gtk::Box, slot: Slot, name: String) {
+        let title = gtk::Label::new(Some(&name));
+        title.add_css_class("ctl-name");
+        title.set_xalign(0.0);
+        title.set_hexpand(true);
+        title.set_ellipsize(gtk::pango::EllipsizeMode::End);
+
+        let inherited = gtk::Label::new(Some(&gettext("Global")));
+        inherited.add_css_class("ctl-name");
+
+        // Its own CSS name: themes give every `button` a minimum height that
+        // does not fit next to the title.
+        let reset = gtk::Button::builder()
+            .css_name("ctl-reset")
+            .icon_name("window-close-symbolic")
+            .tooltip_text(gettext("Use the Global action"))
+            .build();
+
+        let header = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+        header.set_height_request(18);
+        header.append(&title);
+        header.append(&inherited);
+        header.append(&reset);
+        if card.first_child().is_some() {
+            header.set_margin_top(4);
+        }
+        card.append(&header);
+
+        let dropdown = dropdown(options(slot));
+        let content = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+        content.append(&dropdown);
+        card.append(&content);
+
+        dropdown.connect_selected_notify({
+            let editor = Rc::downgrade(self);
+            let name = name.clone();
+            move |dd| {
+                let Some(editor) = editor.upgrade().filter(|e| !e.updating.get()) else {
+                    return;
+                };
+                let Some((action, _)) = options(slot).get(dd.selected() as usize) else {
+                    return;
+                };
+                if !matches!(action, Action::Command(_)) {
+                    editor.set(slot, &name, action.clone());
+                    return;
+                }
+                // Fila centinela "Ejecutar comando…": no se guarda hasta que
+                // el usuario escribe uno y acepta.
+                editor.repaint();
+                let root = dd.root().and_downcast::<adw::ApplicationWindow>();
+                let name = name.clone();
+                open_command_dialog(root.as_ref(), move |cmd| {
+                    editor.set(slot, &name, Action::Command(cmd));
+                });
+            }
+        });
+        reset.connect_clicked({
+            let editor = Rc::downgrade(self);
+            move |_| {
+                if let Some(editor) = editor.upgrade() {
+                    editor.reset(slot);
+                }
+            }
+        });
+
+        let chord = matches!(slot, Slot::Button(..)).then(|| {
+            // El botón lleva una etiqueta propia para poder recortarla: el
+            // hueco de la tarjeta es fijo y un atajo largo la ensancharía
+            // hasta pisar la tarjeta vecina.
+            let label = gtk::Label::new(None);
+            label.set_ellipsize(gtk::pango::EllipsizeMode::End);
+            label.set_max_width_chars(12);
+            let button = gtk::Button::new();
+            button.add_css_class("flat");
+            button.set_child(Some(&label));
+            button.set_size_request(102, -1);
+            content.append(&button);
+            button.connect_clicked({
+                let editor = Rc::downgrade(self);
+                move |button| {
+                    let Some(editor) = editor.upgrade() else {
+                        return;
+                    };
+                    let parent = button.root().and_downcast::<gtk::Window>();
+                    let start = match editor.current(slot) {
+                        Action::Chord(chord) => Some(chord),
+                        _ => None,
+                    };
+                    let name = name.clone();
+                    super::chord_dialog::present(parent.as_ref(), start.as_deref(), move |chord| {
+                        editor.set(slot, &name, Action::Chord(chord));
+                    });
+                }
+            });
+            (button, label)
+        });
+
+        self.rows.borrow_mut().push(Row {
+            slot,
+            dropdown,
+            chord,
+            inherited,
+            reset,
+        });
+    }
 }
 
 impl ControlMap {
-    pub fn new(config: Rc<RefCell<Config>>, on_toast: impl Fn(String) + 'static) -> Self {
+    pub fn new(
+        config: Rc<RefCell<Config>>,
+        editing: Rc<RefCell<Option<String>>>,
+        model: Model,
+        on_toast: Rc<dyn Fn(String)>,
+    ) -> Self {
+        let layout = layout(model);
         let fixed = gtk::Fixed::new();
         fixed.set_size_request(CANVAS_W as i32, CANVAS_H as i32);
         fixed.set_halign(gtk::Align::Center);
         fixed.set_valign(gtk::Align::Center);
 
         // 1) la foto, al fondo
-        fixed.put(&picture(DEVICE_PNG), PHOTO_X, PHOTO_Y);
+        fixed.put(&picture(layout), layout.origin.0, layout.origin.1);
 
         // 2) capa de líneas y puntos, por encima de la foto
         let overlay = gtk::DrawingArea::new();
@@ -302,202 +559,32 @@ impl ControlMap {
         let selected: Rc<RefCell<Option<Highlight>>> = Rc::new(RefCell::new(None));
         let transient: Rc<RefCell<Option<Highlight>>> = Rc::new(RefCell::new(None));
         let links: Rc<RefCell<Vec<Link>>> = Rc::new(RefCell::new(Vec::new()));
-        let dropdowns: Rc<RefCell<HashMap<ButtonId, gtk::DropDown>>> =
-            Rc::new(RefCell::new(HashMap::new()));
-        let chord_ui: Rc<RefCell<HashMap<ButtonId, (gtk::Button, gtk::Label)>>> =
-            Rc::new(RefCell::new(HashMap::new()));
-
-        let on_toast = Rc::new(on_toast);
-        let updating: Rc<Cell<bool>> = Rc::new(Cell::new(false));
-        let mk_binding = |cfg: &Rc<RefCell<Config>>, id: ButtonId, toast: Rc<dyn Fn(String)>| {
-            let cfg = cfg.clone();
-            let label = id.label();
-            move |action: Action| {
-                {
-                    let mut c = cfg.borrow_mut();
-                    c.set_press(id, action.clone());
-                    c.save();
-                }
-                toast(format!("{label} → {}", action.label()));
+        let editor = Rc::new(Editor {
+            config,
+            editing,
+            rows: RefCell::new(Vec::new()),
+            on_toast,
+            updating: Cell::new(false),
+        });
+        for control in layout.controls {
+            let card = gtk::Box::new(gtk::Orientation::Vertical, 2);
+            card.add_css_class("ctl-card");
+            card.set_size_request(CARD_W, -1);
+            for (slot, name) in slots(control.target) {
+                editor.add_row(&card, slot, name);
             }
-        };
-
-        // Tarjeta de un botón: solo tiene acción de pulsar. El desplegable
-        // lleva las acciones habituales y, al lado, un botón con el atajo de
-        // teclado actual (o "Atajo…" si la acción no es un atajo).
-        let button_card = |id: ButtonId| -> gtk::Box {
-            let press_cur = config.borrow().press_for(id);
-            let on_change = Rc::new(mk_binding(&config, id, on_toast.clone()));
-
-            let chord_text = match press_cur.shortcut() {
-                Some(combo) => chord_display(&combo),
-                None => "Sin atajo".to_string(),
-            };
-            let chord_known = press_cur.shortcut().is_some();
-            // El botón lleva una etiqueta propia para poder recortarla: el
-            // hueco de la tarjeta es fijo y un atajo largo la ensancharía
-            // hasta pisar la tarjeta vecina.
-            let chord_label = gtk::Label::new(Some(&chord_text));
-            chord_label.set_ellipsize(gtk::pango::EllipsizeMode::End);
-            chord_label.set_max_width_chars(12);
-            let chord_button = gtk::Button::new();
-            chord_button.add_css_class("flat");
-            chord_button.add_css_class("ctl-chord");
-            chord_button.set_child(Some(&chord_label));
-            chord_button.set_size_request(102, -1);
-            chord_button.set_sensitive(chord_known);
-            chord_button.set_tooltip_text(Some(if chord_known {
-                "Grabar otro atajo de teclado"
-            } else {
-                "Esta acción no se ejecuta con un atajo"
-            }));
-
-            let press_dd = dropdown(actions::press_options(), &press_cur, {
-                let on_change = on_change.clone();
-                let chord_label = chord_label.clone();
-                let chord_button = chord_button.clone();
-                let updating = updating.clone();
-                move |action: Action| {
-                    if updating.get() {
-                        // Refresh() programático: repintar sin persistir,
-                        // si no, cada cambio de perfil materializaba el
-                        // fallback global como binding explícito del perfil.
-                        return;
-                    }
-                    if matches!(&action, Action::Command(c) if c.is_empty()) {
-                        // Fila centinela "Ejecutar comando…": pedir el
-                        // comando; no se guarda hasta que el usuario escribe
-                        // uno y acepta.
-                        let root = chord_button.root().and_downcast::<adw::ApplicationWindow>();
-                        open_command_dialog(root.as_ref(), {
-                            let on_change = on_change.clone();
-                            move |cmd| on_change(Action::Command(cmd))
-                        });
-                        return;
-                    }
-                    match action.shortcut() {
-                        Some(combo) => {
-                            chord_label.set_label(&chord_display(&combo));
-                            chord_button.set_sensitive(true);
-                            chord_button.set_tooltip_text(Some("Grabar otro atajo de teclado"));
-                        }
-                        None => {
-                            chord_label.set_label("Sin atajo");
-                            chord_button.set_sensitive(false);
-                            chord_button
-                                .set_tooltip_text(Some("Esta acción no se ejecuta con un atajo"));
-                        }
-                    }
-                    on_change(action);
-                }
-            });
-            // Con un atajo guardado el desplegable no tiene una entrada que lo
-            // represente: se deja sin selección y manda el botón de al lado.
-            if matches!(press_cur, Action::Chord(_)) {
-                press_dd.set_selected(gtk::INVALID_LIST_POSITION);
-            }
-            dropdowns.borrow_mut().insert(id, press_dd.clone());
-            chord_ui
-                .borrow_mut()
-                .insert(id, (chord_button.clone(), chord_label.clone()));
-
-            {
-                let on_change = on_change.clone();
-                let chord_label_weak = chord_label.downgrade();
-                let chord_button_weak = chord_button.downgrade();
-                let start = match &press_cur {
-                    Action::Chord(value) => Some(value.clone()),
-                    _ => None,
-                };
-                chord_button.connect_clicked(move |btn| {
-                    let parent = btn.root().and_then(|r| r.downcast::<gtk::Window>().ok());
-                    let on_change = on_change.clone();
-                    let chord_label_weak = chord_label_weak.clone();
-                    let chord_button_weak = chord_button_weak.clone();
-                    let start = start.clone();
-                    super::chord_dialog::present(parent.as_ref(), start.as_deref(), move |chord| {
-                        if let Some(label) = chord_label_weak.upgrade() {
-                            label.set_label(&chord);
-                        }
-                        if let Some(button) = chord_button_weak.upgrade() {
-                            button.set_tooltip_text(Some(&chord));
-                        }
-                        on_change(Action::Chord(chord));
-                    });
-                });
-            }
-
-            press_dd.set_size_request(100, -1);
-            let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-            row.append(&press_dd);
-            row.append(&chord_button);
-            control_card(id.label(), &[("Pulsar", row.upcast_ref::<gtk::Widget>())])
-        };
-
-        for id in [
-            ButtonId::TopLeft,
-            ButtonId::TopCenter,
-            ButtonId::TopRight,
-            ButtonId::SideLeftUpper,
-            ButtonId::SideLeftLower,
-            ButtonId::SideRightUpper,
-            ButtonId::SideRightLower,
-        ] {
-            let card = button_card(id);
-            cards.borrow_mut().insert(Highlight::Button(id), card);
+            cards.borrow_mut().insert(control.target, card);
         }
-
-        // Gestos de la rueda (un desplegable cada uno).
-        type DialSpec = (
-            Highlight,
-            &'static str,
-            fn(&Config) -> Action,
-            &'static [(Action, &'static str)],
-        );
-        let dial_specs: &[DialSpec] = &[
-            (
-                Highlight::DialRotate,
-                "Rueda · girar",
-                |c| c.dial_rotate.clone(),
-                actions::rotate_options(),
-            ),
-            (
-                Highlight::DialPress,
-                "Rueda · pulsar",
-                |c| c.dial_press.clone(),
-                actions::press_options(),
-            ),
-        ];
-        for (hl, name, getter, options) in dial_specs {
-            let name: &'static str = name;
-            let current = getter(&config.borrow());
-            let cfg = config.clone();
-            let updating = updating.clone();
-            let hl2 = *hl;
-            let toast = on_toast.clone();
-            let dd = dropdown(options, &current, move |action| {
-                if updating.get() {
-                    // Refresh() programático: repintar sin persistir.
-                    return;
-                }
-                {
-                    let mut c = cfg.borrow_mut();
-                    match hl2 {
-                        Highlight::DialRotate => c.dial_rotate = action.clone(),
-                        Highlight::DialPress => c.dial_press = action.clone(),
-                        _ => {}
-                    }
-                    c.save();
-                }
-                toast(format!("{} → {}", name, action.label()));
-            });
-            let card = control_card(name, &[("Acción", dd.upcast_ref::<gtk::Widget>())]);
-            cards.borrow_mut().insert(*hl, card);
-        }
+        editor.repaint();
 
         // 3) colocar cada tarjeta y registrar su enlace con el punto.
-        let dot_map: HashMap<Highlight, (f64, f64)> = dots().into_iter().collect();
-        for (hl, x, y) in CARD_POS {
+        let dot_map = layout.dots();
+        for Control {
+            target: hl,
+            card: (x, y),
+            ..
+        } in layout.controls
+        {
             let Some(card) = cards.borrow_mut().remove(hl) else {
                 continue;
             };
@@ -624,45 +711,16 @@ impl ControlMap {
             cards,
             transient,
             overlay,
-            config,
-            dropdowns,
-            chord_ui,
-            updating,
+            editor,
         }
+    }
+
+    /// Repaints the cards after changing the application being edited.
+    pub fn refresh(&self) {
+        self.editor.repaint();
     }
 
     /// Resalta brevemente la tarjeta del control que generó un evento real.
-    /// Relee las asignaciones de la configuración y repinta las tarjetas.
-    /// Se llama cuando cambia el perfil (aplicación activa o perfil fijado).
-    pub fn refresh(&self) {
-        // Los set_selected de aquí disparan connect_selected_notify: con la
-        // bandera activa repintan sin escribir config ni toasts.
-        self.updating.set(true);
-        let cfg = self.config.borrow();
-        for (id, dd) in self.dropdowns.borrow().iter() {
-            let action = cfg.press_for(*id);
-            dd.set_selected(actions::index_of(actions::press_options(), &action));
-            if matches!(action, Action::Chord(_)) {
-                dd.set_selected(gtk::INVALID_LIST_POSITION);
-            }
-            if let Some((button, label)) = self.chord_ui.borrow().get(id) {
-                match action.shortcut() {
-                    Some(combo) => {
-                        label.set_label(&chord_display(&combo));
-                        button.set_sensitive(true);
-                        button.set_tooltip_text(Some("Grabar otro atajo de teclado"));
-                    }
-                    None => {
-                        label.set_label("Sin atajo");
-                        button.set_sensitive(false);
-                        button.set_tooltip_text(Some("Esta acción no se ejecuta con un atajo"));
-                    }
-                }
-            }
-        }
-        self.updating.set(false);
-    }
-
     pub fn highlight(&self, target: Highlight) {
         *self.transient.borrow_mut() = Some(target);
         if let Some(card) = self.cards.borrow().get(&target) {

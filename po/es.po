@@ -1,0 +1,488 @@
+# Spanish translation of ulanzi-dial.
+# This file is distributed under the same license as the ulanzi-dial package.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: ulanzi-dial\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-28 16:46+0400\n"
+"PO-Revision-Date: 2026-12-28 14:18+0400\n"
+"Last-Translator: Automatically generated\n"
+"Language-Team: none\n"
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: src/backend/actions.rs
+msgid "None"
+msgstr "Nada"
+
+#: src/backend/actions.rs
+msgid "Volume"
+msgstr "Volumen"
+
+#: src/backend/actions.rs
+msgid "Scroll"
+msgstr "Desplazamiento"
+
+#: src/backend/actions.rs
+msgid "Horizontal"
+msgstr "Horizontal"
+
+#: src/backend/actions.rs src/ui/light_group.rs
+msgid "Brightness"
+msgstr "Brillo"
+
+#: src/backend/actions.rs
+msgid "Zoom"
+msgstr "Zoom"
+
+#: src/backend/actions.rs
+msgid "Change track"
+msgstr "Cambiar pista"
+
+#: src/backend/actions.rs
+msgid "Mute"
+msgstr "Silenciar"
+
+#: src/backend/actions.rs
+msgid "Play / Pause"
+msgstr "Play / Pausa"
+
+#: src/backend/actions.rs src/ui/general_page.rs
+msgid "Undo"
+msgstr "Deshacer"
+
+#: src/backend/actions.rs
+msgid "Redo"
+msgstr "Rehacer"
+
+#: src/backend/actions.rs
+msgid "Copy"
+msgstr "Copiar"
+
+#: src/backend/actions.rs
+msgid "Paste"
+msgstr "Pegar"
+
+#: src/backend/actions.rs
+msgid "Screenshot"
+msgstr "Captura"
+
+#: src/backend/actions.rs
+msgid "Lock"
+msgstr "Bloquear"
+
+#: src/backend/actions.rs
+msgid "Super"
+msgstr "Super"
+
+#: src/backend/actions.rs
+msgid "Run: {command}"
+msgstr "Ejecutar: {command}"
+
+#: src/backend/actions.rs
+msgid "Shortcut: {shortcut}"
+msgstr "Atajo: {shortcut}"
+
+#: src/backend/actions.rs
+msgid "Run command…"
+msgstr "Ejecutar comando…"
+
+#: src/backend/keymap.rs
+msgid "Top left"
+msgstr "Superior izquierdo"
+
+#: src/backend/keymap.rs
+msgid "Top center"
+msgstr "Superior central"
+
+#: src/backend/keymap.rs
+msgid "Top right"
+msgstr "Superior derecho"
+
+#: src/backend/keymap.rs
+msgid "Left side · upper"
+msgstr "Lateral izq. · arriba"
+
+#: src/backend/keymap.rs
+msgid "Left side · lower"
+msgstr "Lateral izq. · abajo"
+
+#: src/backend/keymap.rs
+msgid "Right side · upper"
+msgstr "Lateral der. · arriba"
+
+#: src/backend/keymap.rs
+msgid "Right side · lower"
+msgstr "Lateral der. · abajo"
+
+#: src/backend/keymap.rs
+msgid "Red button"
+msgstr "Botón rojo"
+
+#: src/main.rs
+msgid "Start without showing the window"
+msgstr "Arrancar sin mostrar la ventana"
+
+#: src/ui/app_dialog.rs src/ui/general_page.rs
+msgid "Add application"
+msgstr "Añadir aplicación"
+
+#: src/ui/app_dialog.rs
+msgid "Search applications"
+msgstr "Buscar aplicaciones"
+
+#: src/ui/app_dialog.rs
+msgid "No applications found"
+msgstr "No se han encontrado aplicaciones"
+
+#: src/ui/app_dialog.rs
+msgid "Recently used"
+msgstr "Usadas recientemente"
+
+#: src/ui/chord_dialog.rs
+msgid "New tab"
+msgstr "Nueva pestaña"
+
+#: src/ui/chord_dialog.rs
+msgid "New window"
+msgstr "Nueva ventana"
+
+#: src/ui/chord_dialog.rs
+msgid "Close tab"
+msgstr "Cerrar pestaña"
+
+#: src/ui/chord_dialog.rs
+msgid "Reopen closed tab"
+msgstr "Reabrir pestaña cerrada"
+
+#: src/ui/chord_dialog.rs
+msgid "Next tab"
+msgstr "Pestaña siguiente"
+
+#: src/ui/chord_dialog.rs
+msgid "Previous tab"
+msgstr "Pestaña anterior"
+
+#: src/ui/chord_dialog.rs
+msgid "Fullscreen"
+msgstr "Pantalla completa"
+
+#: src/ui/chord_dialog.rs
+msgid "Maximize window"
+msgstr "Maximizar ventana"
+
+#: src/ui/chord_dialog.rs
+msgid "Restore window"
+msgstr "Restaurar ventana"
+
+#: src/ui/chord_dialog.rs
+msgid "Hide window"
+msgstr "Ocultar ventana"
+
+#: src/ui/chord_dialog.rs
+msgid "Take a screenshot"
+msgstr "Captura de pantalla"
+
+#: src/ui/chord_dialog.rs
+msgid "Take a screenshot of a window"
+msgstr "Captura de ventana"
+
+#: src/ui/chord_dialog.rs
+msgid "Keyboard shortcut"
+msgstr "Atajo de teclado"
+
+#: src/ui/chord_dialog.rs
+msgid "Press the key combination you want to send."
+msgstr "Pulsa la combinación que quieras enviar."
+
+#: src/ui/chord_dialog.rs
+msgid "Not assigned"
+msgstr "Sin asignar"
+
+#: src/ui/chord_dialog.rs
+msgid "Common GNOME shortcuts"
+msgstr "Atajos habituales de GNOME"
+
+#: src/ui/chord_dialog.rs src/ui/control_map.rs
+msgid "Cancel"
+msgstr "Cancelar"
+
+#: src/ui/chord_dialog.rs src/ui/control_map.rs
+msgid "Save"
+msgstr "Guardar"
+
+#: src/ui/control_map.rs
+msgid "Play"
+msgstr "Play"
+
+#: src/ui/control_map.rs
+msgid "Muted"
+msgstr "Mudo"
+
+#: src/ui/control_map.rs
+msgid "Custom command"
+msgstr "Comando personalizado"
+
+#: src/ui/control_map.rs
+msgid "Runs in your shell when you press the control."
+msgstr "Se ejecuta con tu shell al pulsar el control."
+
+#: src/ui/control_map.rs
+msgid "notify-send \"Hello from the dial\""
+msgstr "notify-send \"Hola desde el dial\""
+
+#: src/ui/control_map.rs
+msgid "Wheel · turn"
+msgstr "Rueda · girar"
+
+#: src/ui/control_map.rs
+msgid "Wheel · press"
+msgstr "Rueda · pulsar"
+
+#: src/ui/control_map.rs
+msgid "Red button · press"
+msgstr "Botón rojo · pulsar"
+
+#: src/ui/control_map.rs
+msgid "Red button · double press"
+msgstr "Botón rojo · doble pulsación"
+
+#: src/ui/control_map.rs
+msgid "Red button · long press"
+msgstr "Botón rojo · pulsación larga"
+
+#: src/ui/control_map.rs
+msgid "Record another keyboard shortcut"
+msgstr "Grabar otro atajo de teclado"
+
+#: src/ui/control_map.rs
+msgid "This action does not run through a shortcut"
+msgstr "Esta acción no se ejecuta con un atajo"
+
+#: src/ui/control_map.rs
+msgid "No shortcut"
+msgstr "Sin atajo"
+
+#: src/ui/control_map.rs src/ui/device_page.rs src/ui/general_page.rs
+msgid "Global"
+msgstr "Global"
+
+#: src/ui/control_map.rs
+msgid "Use the Global action"
+msgstr "Usar la acción Global"
+
+#: src/ui/device_page.rs
+msgid "Looking for the dial…"
+msgstr "Buscando el dial…"
+
+#: src/ui/device_page.rs
+msgid "Control layout"
+msgstr "Distribución de controles"
+
+#: src/ui/device_page.rs
+msgid "Application whose actions you are changing"
+msgstr "Aplicación cuyas acciones estás cambiando"
+
+#: src/ui/device_page.rs
+msgid "Changes apply only while {app} is in front."
+msgstr "Los cambios solo se aplican con {app} en primer plano."
+
+#: src/ui/device_page.rs
+msgid ""
+"Press is the button's action. The wheel always keeps its own: the firmware "
+"sends no turns while you hold a button. Changes are saved instantly."
+msgstr ""
+"Pulsar es la acción del botón. La rueda siempre hace lo suyo: el firmware no "
+"manda giros mientras mantienes un botón. Los cambios se guardan al instante."
+
+#: src/ui/device_page.rs
+msgid "Choose what each control does. Changes are saved instantly."
+msgstr "Elige qué hace cada control. Los cambios se guardan al instante."
+
+#: src/ui/device_page.rs
+msgid "Connected over Bluetooth · Battery {percent}%"
+msgstr "Conectado por Bluetooth · Batería {percent} %"
+
+#: src/ui/device_page.rs
+msgid "Connected over Bluetooth"
+msgstr "Conectado por Bluetooth"
+
+#: src/ui/device_page.rs
+msgid "Connected over USB"
+msgstr "Conectado por USB"
+
+#: src/ui/device_page.rs
+msgid "Disconnected"
+msgstr "Desconectado"
+
+#: src/ui/general_page.rs
+msgid "Used everywhere else"
+msgstr "Se usa en todo lo demás"
+
+#: src/ui/general_page.rs
+msgid "No actions changed"
+msgstr "Ninguna acción cambiada"
+
+#: src/ui/general_page.rs
+msgid "1 action changed"
+msgstr "1 acción cambiada"
+
+#: src/ui/general_page.rs
+msgid "{count} actions changed"
+msgstr "{count} acciones cambiadas"
+
+#: src/ui/general_page.rs
+msgid "Remove"
+msgstr "Quitar"
+
+#: src/ui/general_page.rs
+msgid "{app} removed"
+msgstr "{app} se ha quitado"
+
+#: src/ui/general_page.rs
+msgid "Wheel"
+msgstr "Ruleta"
+
+#: src/ui/general_page.rs
+msgid "Sensitivity"
+msgstr "Sensibilidad"
+
+#: src/ui/general_page.rs
+msgid ""
+"Only applies to scroll and zoom. Volume and brightness move one step at a "
+"time"
+msgstr ""
+"Solo se aplica a desplazamiento y zoom. El volumen y el brillo van de una en "
+"una"
+
+#: src/ui/general_page.rs
+msgid "Slow"
+msgstr "Lento"
+
+#: src/ui/general_page.rs
+msgid "Fast"
+msgstr "Rápido"
+
+#: src/ui/general_page.rs
+msgid "Invert direction"
+msgstr "Invertir dirección"
+
+#: src/ui/general_page.rs
+msgid "Turning left increases instead of decreasing"
+msgstr "Girar a la izquierda aumenta en lugar de reducir"
+
+#: src/ui/general_page.rs
+msgid "Behavior"
+msgstr "Comportamiento"
+
+#: src/ui/general_page.rs
+msgid "Show HUD when turning"
+msgstr "Mostrar HUD al girar"
+
+#: src/ui/general_page.rs
+msgid ""
+"Only appears for zoom and for volume in mixer mode: the desktop already "
+"shows its own indicator for the rest"
+msgstr ""
+"Solo sale con el zoom y con el volumen en modo mezclador: el resto ya lo "
+"muestra el escritorio con su propio indicador"
+
+#: src/ui/general_page.rs
+msgid "Exclusive dial capture"
+msgstr "Captura exclusiva del dial"
+
+#: src/ui/general_page.rs
+msgid "The dial's media keys don't reach other applications"
+msgstr "Las teclas multimedia del dial no llegan a otras aplicaciones"
+
+#: src/ui/general_page.rs
+msgid "Takes effect the next time the dial reconnects"
+msgstr "Se aplica al próximo reconectar del dial"
+
+#: src/ui/general_page.rs
+msgid "Start at login"
+msgstr "Arrancar al iniciar sesión"
+
+#: src/ui/general_page.rs
+msgid "Runs in the background, without opening the window"
+msgstr "Funciona en segundo plano, sin abrir la ventana"
+
+#: src/ui/general_page.rs
+msgid "Applications"
+msgstr "Aplicaciones"
+
+#: src/ui/light_group.rs
+msgid "Light"
+msgstr "Luz"
+
+#: src/ui/light_group.rs
+msgid "Ring"
+msgstr "Anillo"
+
+#: src/ui/light_group.rs
+msgid "Off"
+msgstr "Apagada"
+
+#: src/ui/light_group.rs
+msgid "Steady"
+msgstr "Fija"
+
+#: src/ui/light_group.rs
+msgid "Breathing"
+msgstr "Respirando"
+
+#: src/ui/light_group.rs
+msgid "Blinking"
+msgstr "Parpadeando"
+
+#: src/ui/mod.rs
+msgid ""
+"Could not create the virtual device (check the permissions of /dev/uinput)"
+msgstr ""
+"No se pudo crear el dispositivo virtual (revisa permisos de /dev/uinput)"
+
+#: src/ui/mod.rs
+msgid "Dial disconnected. Turn on the D100H and hold down the pairing button."
+msgstr ""
+"Dial desconectado. Enciende el D100H y mantén pulsado el botón de "
+"emparejamiento."
+
+#: src/ui/mod.rs
+msgid ""
+"Dial disconnected. To pair it over Bluetooth, hold the red button and the "
+"dial for 5 seconds."
+msgstr ""
+"Dial desconectado. Para emparejarlo por Bluetooth, mantén pulsados el botón "
+"rojo y el dial durante 5 segundos."
+
+#: src/ui/mod.rs
+msgid "About"
+msgstr "Acerca de"
+
+#: src/ui/mod.rs
+msgid "Quit"
+msgstr "Salir"
+
+#: src/ui/mod.rs
+msgid "Main menu"
+msgstr "Menú principal"
+
+#: src/ui/mod.rs
+msgid "Device"
+msgstr "Dispositivo"
+
+#: src/ui/mod.rs
+msgid "General"
+msgstr "General"
+
+#: src/ui/mod.rs
+msgid "{name} connected"
+msgstr "{name} conectado"
+
+#: src/ui/mod.rs
+msgid "Dial disconnected"
+msgstr "Dial desconectado"

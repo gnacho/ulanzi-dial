@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Ulanzi Dial
+Comment=Configure the Ulanzi Dial and Dial Mini
+Comment[es]=Configura el Ulanzi Dial y el Dial Mini
+Exec=ulanzi-dial
+Icon=dev.ulanzi.dial
+Categories=GNOME;GTK;Utility;
+StartupNotify=true

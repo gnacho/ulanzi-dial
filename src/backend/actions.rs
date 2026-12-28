@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::backend::keymap::{all_named_keys, parse_combo, KeyCombo};
 use crate::config::VolumeMode;
+use crate::i18n::{gettext, gettext_f, gettext_noop};
 
 /// Acción asignable a un gesto. Se serializa en kebab-case en el config.toml.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -33,6 +34,8 @@ pub enum Action {
     Paste,
     Screenshot,
     Lock,
+    /// The Super key on its own: opens the overview on GNOME.
+    Super,
     /// Comando de shell arbitrario, p. ej. "flameshot gui".
     Command(String),
     /// Acorde de teclas, p. ej. "Ctrl+Shift+T".
@@ -58,6 +61,7 @@ impl Action {
                 logo: true,
                 key: Key::KEY_L,
             }),
+            Action::Super => Some(KeyCombo::plain(Key::KEY_LEFTMETA)),
             Action::Chord(chord) => parse_combo(chord),
             _ => None,
         }
@@ -65,23 +69,24 @@ impl Action {
 
     pub fn label(&self) -> String {
         match self {
-            Action::None => "Nada".into(),
-            Action::Volume => "Volumen".into(),
-            Action::Scroll => "Desplazamiento".into(),
-            Action::HScroll => "Horizontal".into(),
-            Action::Brightness => "Brillo".into(),
-            Action::Zoom => "Zoom".into(),
-            Action::Track => "Cambiar pista".into(),
-            Action::Mute => "Silenciar".into(),
-            Action::PlayPause => "Play / Pausa".into(),
-            Action::Undo => "Deshacer".into(),
-            Action::Redo => "Rehacer".into(),
-            Action::Copy => "Copiar".into(),
-            Action::Paste => "Pegar".into(),
-            Action::Screenshot => "Captura".into(),
-            Action::Lock => "Bloquear".into(),
-            Action::Command(c) => format!("Ejecutar: {c}"),
-            Action::Chord(c) => format!("Atajo: {c}"),
+            Action::None => gettext("None"),
+            Action::Volume => gettext("Volume"),
+            Action::Scroll => gettext("Scroll"),
+            Action::HScroll => gettext("Horizontal"),
+            Action::Brightness => gettext("Brightness"),
+            Action::Zoom => gettext("Zoom"),
+            Action::Track => gettext("Change track"),
+            Action::Mute => gettext("Mute"),
+            Action::PlayPause => gettext("Play / Pause"),
+            Action::Undo => gettext("Undo"),
+            Action::Redo => gettext("Redo"),
+            Action::Copy => gettext("Copy"),
+            Action::Paste => gettext("Paste"),
+            Action::Screenshot => gettext("Screenshot"),
+            Action::Lock => gettext("Lock"),
+            Action::Super => gettext("Super"),
+            Action::Command(c) => gettext_f("Run: {command}", &[("command", c)]),
+            Action::Chord(c) => gettext_f("Shortcut: {shortcut}", &[("shortcut", c)]),
         }
     }
 
@@ -103,6 +108,7 @@ impl Action {
             Action::Paste => "edit-paste-symbolic",
             Action::Screenshot => "applets-screenshooter-symbolic",
             Action::Lock => "system-lock-screen-symbolic",
+            Action::Super => "view-grid-symbolic",
             Action::Command(_) => "utilities-terminal-symbolic",
             Action::Chord(_) => "input-keyboard-symbolic",
         }
@@ -387,6 +393,7 @@ impl ActionExecutor {
             Action::Paste => self.tap_chord(&KeyCombo::ctrl(Key::KEY_V)),
             Action::Screenshot => self.tap_key(Key::KEY_SYSRQ),
             Action::Lock => run_command("loginctl lock-session"),
+            Action::Super => self.tap_key(Key::KEY_LEFTMETA),
             Action::Command(cmd) => run_command(cmd),
             Action::Chord(chord) => {
                 if let Some(combo) = super::keymap::parse_combo(chord) {
@@ -404,33 +411,36 @@ fn run_command(cmd: &str) {
     }
 }
 
+static ROTATE_OPTIONS: [(Action, &str); 7] = [
+    (Action::Volume, gettext_noop("Volume")),
+    (Action::Scroll, gettext_noop("Scroll")),
+    (Action::HScroll, gettext_noop("Horizontal")),
+    (Action::Brightness, gettext_noop("Brightness")),
+    (Action::Zoom, gettext_noop("Zoom")),
+    (Action::Track, gettext_noop("Change track")),
+    (Action::None, gettext_noop("None")),
+];
+
 /// Opciones de los desplegables de la UI: (acción, etiqueta).
 /// Los `Command`/`Chord` personalizados solo se editan en el config.toml.
 pub fn rotate_options() -> &'static [(Action, &'static str)] {
-    &[
-        (Action::Volume, "Volumen"),
-        (Action::Scroll, "Desplazamiento"),
-        (Action::HScroll, "Horizontal"),
-        (Action::Brightness, "Brillo"),
-        (Action::Zoom, "Zoom"),
-        (Action::Track, "Cambiar pista"),
-        (Action::None, "Nada"),
-    ]
+    &ROTATE_OPTIONS
 }
 
-static PRESS_OPTIONS: [(Action, &str); 10] = [
-    (Action::Undo, "Deshacer"),
-    (Action::Redo, "Rehacer"),
-    (Action::Copy, "Copiar"),
-    (Action::Paste, "Pegar"),
-    (Action::PlayPause, "Play / Pausa"),
-    (Action::Mute, "Silenciar"),
-    (Action::Screenshot, "Captura"),
-    (Action::Lock, "Bloquear"),
+static PRESS_OPTIONS: [(Action, &str); 11] = [
+    (Action::Undo, gettext_noop("Undo")),
+    (Action::Redo, gettext_noop("Redo")),
+    (Action::Copy, gettext_noop("Copy")),
+    (Action::Paste, gettext_noop("Paste")),
+    (Action::PlayPause, gettext_noop("Play / Pause")),
+    (Action::Mute, gettext_noop("Mute")),
+    (Action::Screenshot, gettext_noop("Screenshot")),
+    (Action::Lock, gettext_noop("Lock")),
+    (Action::Super, gettext_noop("Super")),
     // Fila centinela: cualquier Action::Command comparte esta entrada en la
     // UI; el comando concreto se pide con un diálogo y nunca se guarda vacío.
-    (Action::Command(String::new()), "Ejecutar comando…"),
-    (Action::None, "Nada"),
+    (Action::Command(String::new()), gettext_noop("Run command…")),
+    (Action::None, gettext_noop("None")),
 ];
 
 pub fn press_options() -> &'static [(Action, &'static str)] {
@@ -490,12 +500,12 @@ mod tests {
     }
 
     #[test]
-    fn labels_are_user_facing_spanish() {
-        assert_eq!(Action::Volume.label(), "Volumen");
-        assert_eq!(Action::None.label(), "Nada");
+    fn labels_are_user_facing() {
+        assert_eq!(Action::Volume.label(), "Volume");
+        assert_eq!(Action::None.label(), "None");
         assert_eq!(
             Action::Command("flameshot gui".into()).label(),
-            "Ejecutar: flameshot gui"
+            "Run: flameshot gui"
         );
     }
 
@@ -503,7 +513,7 @@ mod tests {
     fn command_row_is_shared_by_saved_commands() {
         let options = press_options();
         let index = index_of(options, &Action::Command("notify-send hola".into()));
-        assert_eq!(options[index as usize].1, "Ejecutar comando…");
+        assert_eq!(options[index as usize].1, "Run command…");
         assert_eq!(
             index_of(options, &Action::None),
             (options.len() - 1) as u32,

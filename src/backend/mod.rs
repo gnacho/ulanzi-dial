@@ -8,4 +8,6 @@ pub mod actions;
 pub mod decoder;
 pub mod device;
 pub mod focus;
+pub mod gesture;
 pub mod keymap;
+pub mod light;

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 600 600">
+  <defs>
+    <linearGradient id="body" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#dfe1e3"/><stop offset="1" stop-color="#bfc2c6"/></linearGradient>
+    <linearGradient id="knob" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f0f1f2"/><stop offset="1" stop-color="#b4b7bb"/></linearGradient>
+    <radialGradient id="button" cx=".4" cy=".35" r=".8"><stop offset="0" stop-color="#ff7a45"/><stop offset="1" stop-color="#e0481a"/></radialGradient>
+    <radialGradient id="glow" gradientUnits="userSpaceOnUse" cx="300" cy="300" r="208"><stop offset="0.904" stop-color="#a5f3ea" stop-opacity=".8"/><stop offset="0.947" stop-color="#b0f3eb" stop-opacity=".35"/><stop offset="1" stop-color="#b8f3ed" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect x="24" y="24" width="552" height="552" rx="84" fill="url(#body)" stroke="#b3b6ba" stroke-width="3"/>
+  <circle cx="300" cy="300" r="208" fill="url(#glow)"/>
+  <circle cx="300" cy="300" r="188" fill="#93ebe1"/>
+  <circle cx="300" cy="300" r="180" fill="#8d9195"/>
+  <circle cx="300" cy="300" r="177" fill="none" stroke="#6f7377" stroke-width="7" stroke-dasharray="3 4"/>
+  <circle cx="300" cy="300" r="170" fill="url(#knob)" stroke="#a4a7ab" stroke-width="2"/>
+  <circle cx="108" cy="492" r="33" fill="#a9acb0"/>
+  <circle cx="108" cy="492" r="29" fill="url(#button)"/>
+</svg>

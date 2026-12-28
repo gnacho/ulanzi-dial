@@ -1,0 +1,58 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths: ["packaging/**", ".github/workflows/release.yml"]
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+permissions:
+  contents: read
+
+jobs:
+  deb:
+    # The oldest supported release: the package runs on it and on anything newer.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check that the tag matches Cargo.toml
+        if: github.ref_type == 'tag'
+        run: grep -qx "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
+      - name: Install GTK4, libadwaita and gettext
+        run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev libadwaita-1-dev gettext
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Tests
+        run: cargo test --locked
+      - name: Build the package
+        run: packaging/build-deb.sh
+      - name: Install it on Ubuntu 24.04
+        run: sudo apt-get install -y ./dist/*.deb && ulanzi-dial --help
+      - name: Install it on Debian 13
+        run: |
+          docker run --rm -v "$PWD/dist:/dist:ro" debian:13 sh -c \
+            'apt-get update && apt-get install -y --no-install-recommends /dist/*.deb && ulanzi-dial --help'
+      - uses: actions/upload-artifact@v7
+        with:
+          name: deb
+          path: dist/*.deb
+          if-no-files-found: error
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: deb
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: deb
+          path: dist
+      - name: Publish the release
+        run: gh release create "$GITHUB_REF_NAME" dist/*.deb --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

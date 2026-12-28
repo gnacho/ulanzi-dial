@@ -15,8 +15,8 @@
 //!    segundos llega como pulsación y liberación con 10 ms de diferencia, así
 //!    que no hay pulsación larga.
 //!
-//! Por eso cada control tiene una sola acción y el decoder no acumula estado
-//! de tiempo.
+//! El decoder no acumula estado de tiempo: las pulsaciones largas y dobles de
+//! los botones las distingue `gesture`.
 
 use evdev::Key;
 
@@ -209,6 +209,20 @@ mod tests {
         assert_eq!(d.feed(ev(Key::KEY_MUTE, 1)), vec![DialEvent::DialPress]);
         assert!(d.feed(ev(Key::KEY_MUTE, 0)).is_empty());
         assert_eq!(d.feed(ev(Key::KEY_MUTE, 1)), vec![DialEvent::DialPress]);
+    }
+
+    #[test]
+    fn d100n_red_button_ignores_autorepeat() {
+        let mut d = decoder();
+        assert_eq!(
+            d.feed(ev(Key::KEY_LEFTMETA, 1)),
+            vec![DialEvent::ButtonPress(ButtonId::Pop)]
+        );
+        assert!(d.feed(ev(Key::KEY_LEFTMETA, 2)).is_empty());
+        assert_eq!(
+            d.feed(ev(Key::KEY_LEFTMETA, 0)),
+            vec![DialEvent::ButtonRelease(ButtonId::Pop)]
+        );
     }
 
     #[test]

@@ -12,22 +12,23 @@ use gtk::{gdk, glib};
 use gtk4 as gtk;
 
 use crate::backend::keymap::{named_key, parse_combo};
+use crate::i18n::{gettext, gettext_noop};
 
 /// Atajos conocidos de GNOME. No dejan de ser combinaciones de teclas: se
 /// ofrecen como atajo para no tener que recordarlos al configurar.
 pub const PRESETS: &[(&str, &str)] = &[
-    ("Nueva pestaña", "Ctrl+T"),
-    ("Nueva ventana", "Ctrl+N"),
-    ("Cerrar pestaña", "Ctrl+W"),
-    ("Reabrir pestaña cerrada", "Ctrl+Shift+T"),
-    ("Pestaña siguiente", "Ctrl+Tab"),
-    ("Pestaña anterior", "Ctrl+Shift+Tab"),
-    ("Pantalla completa", "F11"),
-    ("Maximizar ventana", "Super+Up"),
-    ("Restaurar ventana", "Super+Down"),
-    ("Ocultar ventana", "Super+H"),
-    ("Captura de pantalla", "Print"),
-    ("Captura de ventana", "Alt+Print"),
+    (gettext_noop("New tab"), "Ctrl+T"),
+    (gettext_noop("New window"), "Ctrl+N"),
+    (gettext_noop("Close tab"), "Ctrl+W"),
+    (gettext_noop("Reopen closed tab"), "Ctrl+Shift+T"),
+    (gettext_noop("Next tab"), "Ctrl+Tab"),
+    (gettext_noop("Previous tab"), "Ctrl+Shift+Tab"),
+    (gettext_noop("Fullscreen"), "F11"),
+    (gettext_noop("Maximize window"), "Super+Up"),
+    (gettext_noop("Restore window"), "Super+Down"),
+    (gettext_noop("Hide window"), "Super+H"),
+    (gettext_noop("Take a screenshot"), "Print"),
+    (gettext_noop("Take a screenshot of a window"), "Alt+Print"),
 ];
 
 /// Abre el diálogo. `current` es el atajo actual, si la acción ya era un atajo.
@@ -37,7 +38,7 @@ pub fn present(
     on_accept: impl Fn(String) + 'static,
 ) -> gtk::Window {
     let window = gtk::Window::builder()
-        .title("Atajo de teclado")
+        .title(gettext("Keyboard shortcut"))
         .modal(true)
         .resizable(false)
         .default_width(460)
@@ -53,12 +54,15 @@ pub fn present(
     outer.set_margin_end(18);
     window.set_child(Some(&outer));
 
-    let hint = gtk::Label::new(Some("Pulsa la combinación que quieras enviar."));
+    let hint = gtk::Label::new(Some(&gettext(
+        "Press the key combination you want to send.",
+    )));
     hint.set_xalign(0.0);
     hint.add_css_class("dim-label");
     outer.append(&hint);
 
-    let captured = gtk::Label::new(Some(current.unwrap_or("Sin asignar")));
+    let unassigned = gettext("Not assigned");
+    let captured = gtk::Label::new(Some(current.unwrap_or(&unassigned)));
     captured.add_css_class("title-1");
     captured.set_ellipsize(gtk::pango::EllipsizeMode::End);
     captured.set_margin_top(6);
@@ -71,9 +75,10 @@ pub fn present(
     pending.set_height_request(18);
     outer.append(&pending);
 
-    let preset_labels: Vec<&str> = PRESETS.iter().map(|(label, _)| *label).collect();
+    let preset_labels: Vec<String> = PRESETS.iter().map(|(label, _)| gettext(*label)).collect();
+    let preset_labels: Vec<&str> = preset_labels.iter().map(String::as_str).collect();
     let presets = gtk::DropDown::from_strings(&preset_labels);
-    presets.set_tooltip_text(Some("Atajos habituales de GNOME"));
+    presets.set_tooltip_text(Some(&gettext("Common GNOME shortcuts")));
     // Sin seleccion inicial: el atajo actual puede no ser ninguno de los presets.
     presets.set_selected(gtk::INVALID_LIST_POSITION);
     outer.append(&presets);
@@ -81,8 +86,8 @@ pub fn present(
     let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     buttons.set_halign(gtk::Align::End);
     buttons.set_margin_top(6);
-    let cancel = gtk::Button::with_label("Cancelar");
-    let save = gtk::Button::with_label("Guardar");
+    let cancel = gtk::Button::with_label(&gettext("Cancel"));
+    let save = gtk::Button::with_label(&gettext("Save"));
     save.add_css_class("suggested-action");
     save.set_sensitive(current.map(|c| parse_combo(c).is_some()).unwrap_or(false));
     buttons.append(&cancel);
