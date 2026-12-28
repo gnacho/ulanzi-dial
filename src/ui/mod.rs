@@ -16,6 +16,7 @@ use libadwaita as adw;
 use crate::backend::actions::{Action, ActionExecutor};
 use crate::backend::decoder::DialEvent;
 use crate::backend::device::{self, BackendMsg, ReaderConfig};
+use crate::backend::keymap::Model;
 use crate::config::{Config, VolumeMode};
 use crate::i18n::{gettext, gettext_f};
 use control_map::Highlight;
@@ -57,6 +58,15 @@ impl Shared {
             }
         }
         slot.as_mut().map(f)
+    }
+}
+
+fn disconnected_hint(model: Model) -> String {
+    match model {
+        Model::D100H => {
+            gettext("Dial disconnected. Turn on the D100H and hold down the pairing button.")
+        }
+        Model::D100N => gettext("Dial disconnected. To pair it over Bluetooth, hold the red button and the dial for 5 seconds."),
     }
 }
 
@@ -183,9 +193,7 @@ pub fn build_ui(app: &adw::Application) {
     toolbar.add_top_bar(&header);
 
     let banner = adw::Banner::default();
-    banner.set_title(&gettext(
-        "Dial disconnected. Turn on the D100H and hold down the pairing button.",
-    ));
+    banner.set_title(&disconnected_hint(config.model));
     toolbar.add_top_bar(&banner);
 
     let overlay = adw::ToastOverlay::new();
@@ -259,14 +267,21 @@ pub fn build_ui(app: &adw::Application) {
         gtk::glib::spawn_future_local(async move {
             while let Ok(msg) = rx.recv().await {
                 match msg {
-                    BackendMsg::Connected(name) => {
+                    BackendMsg::Connected { name, model, usb } => {
+                        if shared.config.borrow().model != model {
+                            let mut cfg = shared.config.borrow_mut();
+                            cfg.model = model;
+                            cfg.save();
+                        }
+                        shared.banner.set_title(&disconnected_hint(model));
+                        device.borrow_mut().set_model(model);
                         shared.banner.set_revealed(false);
-                        device.borrow_mut().set_connected(true);
+                        device.borrow_mut().set_connected(usb);
                         shared.toast(gettext_f("{name} connected", &[("name", &name)]));
                     }
                     BackendMsg::Disconnected => {
                         shared.banner.set_revealed(true);
-                        device.borrow_mut().set_connected(false);
+                        device.borrow_mut().set_disconnected();
                         shared.toast(gettext("Dial disconnected"));
                     }
                     BackendMsg::Battery(pct) => {

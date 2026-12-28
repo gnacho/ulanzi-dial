@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: ulanzi-dial\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 14:30+0400\n"
+"POT-Creation-Date: 2026-12-28 14:38+0400\n"
 "PO-Revision-Date: 2026-12-28 14:18+0400\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -114,6 +114,10 @@ msgstr "Lateral der. · arriba"
 #: src/backend/keymap.rs
 msgid "Right side · lower"
 msgstr "Lateral der. · abajo"
+
+#: src/backend/keymap.rs
+msgid "Red button"
+msgstr "Botón rojo"
 
 #: src/ui/chord_dialog.rs
 msgid "New tab"
@@ -252,12 +256,20 @@ msgstr ""
 "manda giros mientras mantienes un botón. Los cambios se guardan al instante."
 
 #: src/ui/device_page.rs
+msgid "Choose what each control does. Changes are saved instantly."
+msgstr "Elige qué hace cada control. Los cambios se guardan al instante."
+
+#: src/ui/device_page.rs
 msgid "Connected over Bluetooth · Battery {percent}%"
 msgstr "Conectado por Bluetooth · Batería {percent} %"
 
 #: src/ui/device_page.rs
 msgid "Connected over Bluetooth"
 msgstr "Conectado por Bluetooth"
+
+#: src/ui/device_page.rs
+msgid "Connected over USB"
+msgstr "Conectado por USB"
 
 #: src/ui/device_page.rs
 msgid "Disconnected"
@@ -308,8 +320,8 @@ msgid "Exclusive dial capture"
 msgstr "Captura exclusiva del dial"
 
 #: src/ui/general_page.rs
-msgid "The D100H's media keys don't reach other applications"
-msgstr "Las teclas multimedia del D100H no llegan a otras aplicaciones"
+msgid "The dial's media keys don't reach other applications"
+msgstr "Las teclas multimedia del dial no llegan a otras aplicaciones"
 
 #: src/ui/general_page.rs
 msgid "Takes effect the next time the dial reconnects"
@@ -358,18 +370,26 @@ msgstr ""
 "No se pudo crear el dispositivo virtual (revisa permisos de /dev/uinput)"
 
 #: src/ui/mod.rs
+msgid "Dial disconnected. Turn on the D100H and hold down the pairing button."
+msgstr ""
+"Dial desconectado. Enciende el D100H y mantén pulsado el botón de "
+"emparejamiento."
+
+#: src/ui/mod.rs
+msgid ""
+"Dial disconnected. To pair it over Bluetooth, hold the red button and the "
+"dial for 5 seconds."
+msgstr ""
+"Dial desconectado. Para emparejarlo por Bluetooth, mantén pulsados el botón "
+"rojo y el dial durante 5 segundos."
+
+#: src/ui/mod.rs
 msgid "About"
 msgstr "Acerca de"
 
 #: src/ui/mod.rs
 msgid "About Ulanzi Dial"
 msgstr "Acerca de Ulanzi Dial"
-
-#: src/ui/mod.rs
-msgid "Dial disconnected. Turn on the D100H and hold down the pairing button."
-msgstr ""
-"Dial desconectado. Enciende el D100H y mantén pulsado el botón de "
-"emparejamiento."
 
 #: src/ui/mod.rs
 msgid "Device"

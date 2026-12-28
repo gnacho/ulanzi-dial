@@ -8,14 +8,26 @@ use gtk4 as gtk;
 use libadwaita as adw;
 
 use super::control_map::ControlMap;
+use crate::backend::keymap::Model;
 use crate::config::Config;
 use crate::i18n::{gettext, gettext_f};
+
+#[derive(Clone, Copy)]
+enum Connection {
+    Bluetooth,
+    Usb,
+}
 
 pub struct DevicePage {
     pub widget: gtk::Box,
     pub map: ControlMap,
+    config: Rc<RefCell<Config>>,
+    on_toast: Rc<dyn Fn(String)>,
+    model: Model,
+    row: adw::ActionRow,
+    desc: gtk::Label,
     status_subtitle: gtk::Label,
-    connected: bool,
+    connection: Option<Connection>,
     battery: Option<u8>,
 }
 
@@ -33,7 +45,6 @@ impl DevicePage {
         // --- tarjeta de estado ---
         let status_group = adw::PreferencesGroup::new();
         let row = adw::ActionRow::new();
-        row.set_title("Ulanzi Dial D100H");
         let icon = gtk::Image::from_icon_name("input-keyboard-symbolic");
         icon.set_pixel_size(28);
         row.add_prefix(&icon);
@@ -54,7 +65,7 @@ impl DevicePage {
         title.set_margin_start(12);
         page.append(&title);
 
-        let desc = gtk::Label::new(Some(&gettext("Press is the button's action. The wheel always keeps its own: the firmware sends no turns while you hold a button. Changes are saved instantly.")));
+        let desc = gtk::Label::new(None);
         desc.set_xalign(0.0);
         desc.set_wrap(true);
         desc.add_css_class("dim-label");
@@ -62,20 +73,59 @@ impl DevicePage {
         page.append(&desc);
 
         // --- mapa ---
-        let map = ControlMap::new(config, on_toast);
+        let on_toast: Rc<dyn Fn(String)> = Rc::new(on_toast);
+        let model = config.borrow().model;
+        let map = ControlMap::new(config.clone(), model, on_toast.clone());
         page.append(&map.widget);
 
-        Rc::new(RefCell::new(Self {
+        let page = Self {
             widget: page,
             map,
+            config,
+            on_toast,
+            model,
+            row,
+            desc,
             status_subtitle: subtitle,
-            connected: false,
+            connection: None,
             battery: None,
-        }))
+        };
+        page.describe_model();
+        Rc::new(RefCell::new(page))
     }
 
-    pub fn set_connected(&mut self, connected: bool) {
-        self.connected = connected;
+    /// Swaps the control map for the one of the connected dial.
+    pub fn set_model(&mut self, model: Model) {
+        if model == self.model {
+            return;
+        }
+        self.model = model;
+        self.widget.remove(&self.map.widget);
+        self.map = ControlMap::new(self.config.clone(), model, self.on_toast.clone());
+        self.widget.append(&self.map.widget);
+        self.describe_model();
+    }
+
+    fn describe_model(&self) {
+        self.row.set_title(self.model.name());
+        self.desc.set_text(&match self.model {
+            Model::D100H => gettext("Press is the button's action. The wheel always keeps its own: the firmware sends no turns while you hold a button. Changes are saved instantly."),
+            Model::D100N => gettext("Choose what each control does. Changes are saved instantly."),
+        });
+    }
+
+    pub fn set_connected(&mut self, usb: bool) {
+        self.connection = Some(if usb {
+            Connection::Usb
+        } else {
+            Connection::Bluetooth
+        });
+        self.battery = None;
+        self.refresh_subtitle();
+    }
+
+    pub fn set_disconnected(&mut self) {
+        self.connection = None;
         self.refresh_subtitle();
     }
 
@@ -85,16 +135,14 @@ impl DevicePage {
     }
 
     fn refresh_subtitle(&self) {
-        let text = if self.connected {
-            match self.battery {
-                Some(pct) => gettext_f(
-                    "Connected over Bluetooth · Battery {percent}%",
-                    &[("percent", &pct.to_string())],
-                ),
-                None => gettext("Connected over Bluetooth"),
-            }
-        } else {
-            gettext("Disconnected")
+        let text = match (self.connection, self.battery) {
+            (Some(Connection::Bluetooth), Some(pct)) => gettext_f(
+                "Connected over Bluetooth · Battery {percent}%",
+                &[("percent", &pct.to_string())],
+            ),
+            (Some(Connection::Bluetooth), None) => gettext("Connected over Bluetooth"),
+            (Some(Connection::Usb), _) => gettext("Connected over USB"),
+            (None, _) => gettext("Disconnected"),
         };
         self.status_subtitle.set_text(&text);
     }

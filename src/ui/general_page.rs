@@ -109,7 +109,7 @@ pub fn build(
     let grab = adw::SwitchRow::new();
     grab.set_title(&gettext("Exclusive dial capture"));
     grab.set_subtitle(&gettext(
-        "The D100H's media keys don't reach other applications",
+        "The dial's media keys don't reach other applications",
     ));
     grab.set_active(config.borrow().exclusive_grab);
     {

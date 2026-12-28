@@ -1,0 +1,4 @@
+# Ulanzi/JOBY D100N "Dial Mini": access for the logged-in desktop user.
+# Must sort before 73-seat-late.rules, which applies the uaccess tag.
+SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="Dial Mini*", TAG+="uaccess"
+KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess", OPTIONS+="static_node=uinput"

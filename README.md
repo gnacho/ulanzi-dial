@@ -2,7 +2,8 @@
 
 # Ulanzi Dial
 
-GTK4 + libadwaita (Rust) configurator for the **Ulanzi Dial D100H** on Linux.
+GTK4 + libadwaita (Rust) configurator for the **Ulanzi Dial D100H** and
+**Ulanzi/JOBY Dial Mini D100N** on Linux.
 
 ![device map](assets/device.png)
 
@@ -113,6 +114,12 @@ Three quirks of this firmware, measured with the device in hand:
   back to back, so there is no long press.
 - While a button is held the wheel emits nothing: wheel and buttons cannot be
   combined, so each one has a single action.
+
+### D100N (Dial Mini)
+
+The Device tab switches to the connected model. The D100N emits the same wheel
+codes and `KEY_LEFTMETA` for its red button, over Bluetooth and over USB. Its
+udev rule is `udev/70-dial-mini.rules`.
 
 With the dial paired you can check the map on your unit:
 
@@ -247,8 +254,8 @@ udev/                udev rule for input permissions
 - **Per-application profiles**: they need the GNOME extension (see above),
   because GNOME does not expose the focused window to regular programs.
 - **Fixed-size window** (1020x760): the map uses fixed geometry in v1.
-- **Battery**: best-effort read from the sibling `ABS_MISC` node (0-255 range).
-  If the firmware does not expose it cleanly, it simply does not show up.
+- **Battery**: read from BlueZ over Bluetooth; not shown over USB. On the D100H
+  it falls back to the sibling `ABS_MISC` node (0-255 range).
 - UI in imperative gtk4-rs; structure meant to migrate to **relm4**.
 
 ## Security

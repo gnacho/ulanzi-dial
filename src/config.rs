@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
 
 use crate::backend::actions::Action;
-use crate::backend::keymap::{parse_combo, ButtonId, KeyMap};
+use crate::backend::keymap::{parse_combo, ButtonId, KeyMap, Model};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct ControlBinding {
@@ -32,6 +32,8 @@ pub enum VolumeMode {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Config {
+    /// Last dial connected: decides which layout is shown.
+    pub model: Model,
     /// Muescas por evento en las acciones continuas (scroll, zoom).
     pub sensitivity: u8,
     /// Cómo se aplica el volumen de la rueda.
@@ -74,6 +76,12 @@ pub struct Config {
 #[serde(default)]
 pub struct Profile {
     pub buttons: HashMap<ButtonId, ControlBinding>,
+}
+
+fn pop_default() -> ControlBinding {
+    ControlBinding {
+        press: Action::PlayPause,
+    }
 }
 
 impl Default for Config {
@@ -121,7 +129,9 @@ impl Default for Config {
                 press: Action::Lock,
             },
         );
+        buttons.insert(ButtonId::Pop, pop_default());
         Self {
+            model: Model::default(),
             sensitivity: 5,
             volume_mode: VolumeMode::Keys,
             volume_step: 3,
@@ -199,8 +209,12 @@ impl Config {
     pub fn load() -> Self {
         let path = config_path();
         match std::fs::read_to_string(&path) {
-            Ok(text) => match toml::from_str(&text) {
-                Ok(cfg) => return cfg,
+            Ok(text) => match toml::from_str::<Config>(&text) {
+                Ok(mut cfg) => {
+                    // Files saved before the D100N was supported lack its button.
+                    cfg.buttons.entry(ButtonId::Pop).or_insert_with(pop_default);
+                    return cfg;
+                }
                 Err(e) => {
                     // Conserva el fichero roto antes de que el siguiente
                     // save lo pise: sin esto, un TOML corrupto acababa
@@ -289,7 +303,7 @@ mod tests {
         let text = toml::to_string_pretty(&cfg).expect("serialize");
         let back: Config = toml::from_str(&text).expect("deserialize");
         assert_eq!(back.sensitivity, 5);
-        assert_eq!(back.buttons.len(), 7);
+        assert_eq!(back.buttons.len(), 8);
         assert_eq!(back.buttons[&ButtonId::TopLeft].press, Action::Undo);
     }
 
@@ -302,7 +316,7 @@ mod tests {
         let cfg: Config = toml::from_str(text).expect("parse");
         assert_eq!(cfg.sensitivity, 8);
         assert!(cfg.invert);
-        assert_eq!(cfg.buttons.len(), 7); // default rellenado
+        assert_eq!(cfg.buttons.len(), 8); // default rellenado
         assert_eq!(cfg.volume_mode, VolumeMode::Keys);
     }
 

@@ -16,57 +16,114 @@ use libadwaita as adw;
 use libadwaita::prelude::*;
 
 use crate::backend::actions::{self, Action};
-use crate::backend::keymap::ButtonId;
+use crate::backend::keymap::{ButtonId, Model};
 use crate::config::Config;
 use crate::i18n::{gettext, gettext_noop};
-
-const DEVICE_PNG: &[u8] = include_bytes!("../../assets/device.png");
 
 /// Lienzo del mapa, en píxeles lógicos.
 const CANVAS_W: f64 = 960.0;
 const CANVAS_H: f64 = 542.0;
 
-/// Foto frontal dentro del lienzo (aspecto 316x348).
-const PHOTO_X: f64 = 330.0;
-const PHOTO_Y: f64 = 120.0;
-const PHOTO_W: f64 = 300.0;
-const PHOTO_H: f64 = 330.0;
-
 const CARD_W: i32 = 290;
 
-/// Punto de un control expresado en fracciones de la foto (0..1). Sacado de
-/// la foto real: tres botones en la franja superior, dos pulsadores en cada
-/// canto lateral y la rueda en el centro.
-fn dot(fx: f64, fy: f64) -> (f64, f64) {
-    (PHOTO_X + fx * PHOTO_W, PHOTO_Y + fy * PHOTO_H)
+/// Where a control is on the picture and where its card goes.
+struct Control {
+    target: Highlight,
+    /// Fractions of the picture (0..1).
+    dot: (f64, f64),
+    /// Canvas position, around the picture and not over it.
+    card: (f64, f64),
 }
 
-fn dots() -> Vec<(Highlight, (f64, f64))> {
-    vec![
-        (Highlight::Button(ButtonId::TopLeft), dot(0.17, 0.11)),
-        (Highlight::Button(ButtonId::TopCenter), dot(0.50, 0.11)),
-        (Highlight::Button(ButtonId::TopRight), dot(0.83, 0.11)),
-        (Highlight::Button(ButtonId::SideLeftUpper), dot(0.05, 0.37)),
-        (Highlight::Button(ButtonId::SideLeftLower), dot(0.05, 0.59)),
-        (Highlight::Button(ButtonId::SideRightUpper), dot(0.95, 0.37)),
-        (Highlight::Button(ButtonId::SideRightLower), dot(0.95, 0.59)),
-        (Highlight::DialRotate, dot(0.31, 0.78)),
-        (Highlight::DialPress, dot(0.50, 0.59)),
-    ]
+const fn control(target: Highlight, dot: (f64, f64), card: (f64, f64)) -> Control {
+    Control { target, dot, card }
 }
 
-/// Posición de cada tarjeta en el lienzo. Alrededor de la foto, no encima.
-const CARD_POS: &[(Highlight, f64, f64)] = &[
-    (Highlight::Button(ButtonId::TopLeft), 6.0, 6.0),
-    (Highlight::Button(ButtonId::TopCenter), 335.0, 6.0),
-    (Highlight::Button(ButtonId::TopRight), 664.0, 6.0),
-    (Highlight::Button(ButtonId::SideLeftUpper), 6.0, 176.0),
-    (Highlight::Button(ButtonId::SideLeftLower), 6.0, 330.0),
-    (Highlight::Button(ButtonId::SideRightUpper), 664.0, 176.0),
-    (Highlight::Button(ButtonId::SideRightLower), 664.0, 330.0),
-    (Highlight::DialRotate, 167.0, 470.0),
-    (Highlight::DialPress, 503.0, 470.0),
-];
+struct Layout {
+    png: &'static [u8],
+    /// Picture position and size on the canvas.
+    origin: (f64, f64),
+    size: (f64, f64),
+    controls: &'static [Control],
+}
+
+impl Layout {
+    fn dots(&self) -> HashMap<Highlight, (f64, f64)> {
+        self.controls
+            .iter()
+            .map(|c| {
+                let x = self.origin.0 + c.dot.0 * self.size.0;
+                let y = self.origin.1 + c.dot.1 * self.size.1;
+                (c.target, (x, y))
+            })
+            .collect()
+    }
+}
+
+/// Puntos sacados de la foto real: tres botones en la franja superior, dos
+/// pulsadores en cada canto lateral y la rueda en el centro.
+static D100H: Layout = Layout {
+    png: include_bytes!("../../assets/device.png"),
+    origin: (330.0, 120.0),
+    size: (300.0, 330.0),
+    controls: &[
+        control(
+            Highlight::Button(ButtonId::TopLeft),
+            (0.17, 0.11),
+            (6.0, 6.0),
+        ),
+        control(
+            Highlight::Button(ButtonId::TopCenter),
+            (0.50, 0.11),
+            (335.0, 6.0),
+        ),
+        control(
+            Highlight::Button(ButtonId::TopRight),
+            (0.83, 0.11),
+            (664.0, 6.0),
+        ),
+        control(
+            Highlight::Button(ButtonId::SideLeftUpper),
+            (0.05, 0.37),
+            (6.0, 176.0),
+        ),
+        control(
+            Highlight::Button(ButtonId::SideLeftLower),
+            (0.05, 0.59),
+            (6.0, 330.0),
+        ),
+        control(
+            Highlight::Button(ButtonId::SideRightUpper),
+            (0.95, 0.37),
+            (664.0, 176.0),
+        ),
+        control(
+            Highlight::Button(ButtonId::SideRightLower),
+            (0.95, 0.59),
+            (664.0, 330.0),
+        ),
+        control(Highlight::DialRotate, (0.31, 0.78), (167.0, 470.0)),
+        control(Highlight::DialPress, (0.50, 0.59), (503.0, 470.0)),
+    ],
+};
+
+static D100N: Layout = Layout {
+    png: include_bytes!("../../assets/device-d100n.png"),
+    origin: (330.0, 100.0),
+    size: (300.0, 300.0),
+    controls: &[
+        control(Highlight::Button(ButtonId::Pop), (0.18, 0.82), (6.0, 312.0)),
+        control(Highlight::DialRotate, (0.75, 0.33), (664.0, 165.0)),
+        control(Highlight::DialPress, (0.50, 0.50), (664.0, 312.0)),
+    ],
+};
+
+fn layout(model: Model) -> &'static Layout {
+    match model {
+        Model::D100H => &D100H,
+        Model::D100N => &D100N,
+    }
+}
 
 /// Qué tarjeta resaltar cuando llega un evento real del dial.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -100,11 +157,11 @@ fn texture(bytes: &'static [u8]) -> gtk::gdk::Texture {
         .expect("PNG de asset empaquetado")
 }
 
-fn picture(bytes: &'static [u8]) -> gtk::Picture {
-    let pic = gtk::Picture::for_paintable(&texture(bytes));
+fn picture(layout: &Layout) -> gtk::Picture {
+    let pic = gtk::Picture::for_paintable(&texture(layout.png));
     pic.set_can_target(false);
     pic.set_content_fit(gtk::ContentFit::Contain);
-    pic.set_size_request(PHOTO_W as i32, PHOTO_H as i32);
+    pic.set_size_request(layout.size.0 as i32, layout.size.1 as i32);
     pic.add_css_class("dev-photo");
     pic
 }
@@ -284,14 +341,15 @@ fn control_card(name: &str, rows: &[(&str, &gtk::Widget)]) -> gtk::Box {
 }
 
 impl ControlMap {
-    pub fn new(config: Rc<RefCell<Config>>, on_toast: impl Fn(String) + 'static) -> Self {
+    pub fn new(config: Rc<RefCell<Config>>, model: Model, on_toast: Rc<dyn Fn(String)>) -> Self {
+        let layout = layout(model);
         let fixed = gtk::Fixed::new();
         fixed.set_size_request(CANVAS_W as i32, CANVAS_H as i32);
         fixed.set_halign(gtk::Align::Center);
         fixed.set_valign(gtk::Align::Center);
 
         // 1) la foto, al fondo
-        fixed.put(&picture(DEVICE_PNG), PHOTO_X, PHOTO_Y);
+        fixed.put(&picture(layout), layout.origin.0, layout.origin.1);
 
         // 2) capa de líneas y puntos, por encima de la foto
         let overlay = gtk::DrawingArea::new();
@@ -309,7 +367,6 @@ impl ControlMap {
         let chord_ui: Rc<RefCell<HashMap<ButtonId, (gtk::Button, gtk::Label)>>> =
             Rc::new(RefCell::new(HashMap::new()));
 
-        let on_toast = Rc::new(on_toast);
         let updating: Rc<Cell<bool>> = Rc::new(Cell::new(false));
         let mk_binding = |cfg: &Rc<RefCell<Config>>, id: ButtonId, toast: Rc<dyn Fn(String)>| {
             let cfg = cfg.clone();
@@ -442,15 +499,10 @@ impl ControlMap {
             )
         };
 
-        for id in [
-            ButtonId::TopLeft,
-            ButtonId::TopCenter,
-            ButtonId::TopRight,
-            ButtonId::SideLeftUpper,
-            ButtonId::SideLeftLower,
-            ButtonId::SideRightUpper,
-            ButtonId::SideRightLower,
-        ] {
+        for control in layout.controls {
+            let Highlight::Button(id) = control.target else {
+                continue;
+            };
             let card = button_card(id);
             cards.borrow_mut().insert(Highlight::Button(id), card);
         }
@@ -508,8 +560,13 @@ impl ControlMap {
         }
 
         // 3) colocar cada tarjeta y registrar su enlace con el punto.
-        let dot_map: HashMap<Highlight, (f64, f64)> = dots().into_iter().collect();
-        for (hl, x, y) in CARD_POS {
+        let dot_map = layout.dots();
+        for Control {
+            target: hl,
+            card: (x, y),
+            ..
+        } in layout.controls
+        {
             let Some(card) = cards.borrow_mut().remove(hl) else {
                 continue;
             };

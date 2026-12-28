@@ -212,6 +212,20 @@ mod tests {
     }
 
     #[test]
+    fn d100n_red_button_ignores_autorepeat() {
+        let mut d = decoder();
+        assert_eq!(
+            d.feed(ev(Key::KEY_LEFTMETA, 1)),
+            vec![DialEvent::ButtonPress(ButtonId::Pop)]
+        );
+        assert!(d.feed(ev(Key::KEY_LEFTMETA, 2)).is_empty());
+        assert_eq!(
+            d.feed(ev(Key::KEY_LEFTMETA, 0)),
+            vec![DialEvent::ButtonRelease(ButtonId::Pop)]
+        );
+    }
+
+    #[test]
     fn ctrl_combo_without_ctrl_is_ignored() {
         // Defensa: si el grab exclusivo falla y llegan teclas sueltas.
         let mut d = decoder();
