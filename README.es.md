@@ -5,7 +5,10 @@
 Configurador GTK4 + libadwaita (Rust) para el **Ulanzi Dial D100H** y el
 **Ulanzi/JOBY Dial Mini D100N** en Linux.
 
-![mapa del dispositivo](assets/device.png)
+<p align="center">
+  <img src="assets/device-d100h.svg" width="260" alt="Ulanzi Dial D100H">
+  <img src="assets/device-d100n.svg" width="260" alt="Dial Mini D100N">
+</p>
 
 ## Qué hace
 
@@ -13,11 +16,13 @@ Configurador GTK4 + libadwaita (Rust) para el **Ulanzi Dial D100H** y el
   no es un canal de eventos en tiempo real — ver AetherSDR #3232).
 - **Captura exclusiva** (`EVIOCGRAB`): las teclas multimedia que emite el
   firmware no se filtran a otras aplicaciones.
-- Rueda (giro y pulsación) y 7 botones (3 superiores + 2 por lado)
-  asignables, cada control con su propia acción.
+- Todos los controles son asignables, cada uno con su propia acción: la rueda
+  (giro y pulsación) y los botones, 7 en el D100H (3 superiores + 2 por lado) y
+  1 en el D100N.
+- Perfiles por aplicación en GNOME y control de la luz del anillo del D100N.
 - Acciones vía **uinput** (teclado/ratón virtual): volumen, brillo, scroll,
-  zoom, pistas, deshacer/rehacer, copiar/pegar, captura, bloqueo, atajos y
-  comandos personalizados.
+  zoom, pistas, reproducir/pausar, silenciar, deshacer/rehacer, copiar/pegar,
+  captura, bloqueo, Super, atajos y comandos personalizados.
 - HUD en pantalla al girar (ventana flotante; ver limitación Wayland abajo).
 - Sigue funcionando al cerrar la ventana; ábrela de nuevo desde el lanzador o
   elige Salir en el menú para detenerla. `--background` la arranca oculta, que
@@ -39,7 +44,8 @@ GNOME para los perfiles por aplicación, que hay que activar aparte.
 
 ## Compilar y ejecutar
 
-Dependencias de sistema:
+Dependencias de sistema (Rust 1.85 o posterior; Ubuntu 24.04 trae uno más
+antiguo, usa ahí [rustup](https://rustup.rs)):
 
 ```bash
 # Fedora
@@ -68,21 +74,17 @@ for po in po/*.po; do
 done
 ```
 
-Entrada de menú en `~/.local/share/applications/dev.ulanzi.dial.desktop`:
+Entrada de menú e iconos, uno por modelo:
 
-```ini
-[Desktop Entry]
-Name=Ulanzi Dial
-Comment=Configurador del Ulanzi Dial D100H (rueda y botones)
-Exec=ulanzi-dial
-Icon=dev.ulanzi.dial
-Type=Application
-Categories=GNOME;GTK;Utility;
-StartupNotify=true
+```bash
+install -Dm644 packaging/dev.ulanzi.dial.desktop -t ~/.local/share/applications
+icons=~/.local/share/icons/hicolor/scalable/apps
+install -Dm644 assets/device-d100n.svg $icons/dev.ulanzi.dial.svg
+install -Dm644 assets/device-d100h.svg $icons/dev.ulanzi.dial.d100h.svg
 ```
 
-El icono va en `~/.local/share/icons/hicolor/256x256/apps/dev.ulanzi.dial.png`
-(puedes recortarlo de `assets/device.png`).
+Esta entrada de menú siempre muestra el D100N. Para el D100H, pon en ella
+`Icon=dev.ulanzi.dial.d100h`; solo la del `.deb` sigue al dial conectado.
 
 ## Permisos (necesario para evdev + uinput)
 
@@ -90,16 +92,21 @@ Sin permisos, la app no puede abrir `/dev/input/event*` ni escribir en
 `/dev/uinput`.
 
 Si tu usuario ya está en el grupo `input` y `/dev/uinput` es `root:input 660`,
-no hay que hacer nada: comprueba con `id` y `ls -l /dev/uinput`.
+no hay que hacer nada: comprueba con `id` y `ls -l /dev/uinput`. La luz del
+D100N por USB sí necesita su regla.
 
-En caso contrario, instala la regla udev incluida:
+En caso contrario, instala las reglas udev incluidas:
 
 ```bash
-sudo cp udev/99-ulanzi-dial.rules /etc/udev/rules.d/
+sudo install -m644 udev/70-dial-mini.rules /etc/udev/rules.d/
+sudo install -m644 udev/99-ulanzi-dial.rules /etc/udev/rules.d/70-ulanzi-dial.rules
 sudo udevadm control --reload-rules && sudo udevadm trigger
 ```
 
-Cierra sesión y vuelve a entrar (o reinicia) para que surta efecto.
+Cierra sesión y vuelve a entrar (o reinicia) para que surtan efecto.
+
+El `.deb` ya las incluye. Borra estas copias si te pasas a él: las de `/etc`
+tienen prioridad y ocultarían cambios posteriores.
 
 ## Mapa de teclas del D100H
 
@@ -142,20 +149,22 @@ marcha.
 El botón rojo admite tres acciones: pulsación, doble pulsación y pulsación
 larga. La pulsación solo se retrasa si alguna de las otras dos está asignada.
 
-Con el dial emparejado puedes comprobar el mapa en tu unidad:
+Con el dial conectado puedes comprobar el mapa en tu unidad. Cierra antes la
+app con Salir, porque captura el dial:
 
 ```bash
-evtest   # elige el dispositivo "Ulanzi Dial Keyboard"
+evtest   # elige el teclado "Ulanzi Dial" o "Dial Mini"
 ```
 
 Si tu unidad difiere, edita `~/.config/ulanzi-dial/config.toml`:
 
 ```toml
 [keymap]
-top-left = "Ctrl+X"
-top-center = "Ctrl+C"
-# claves: top-left, top-center, top-right,
-#         side-left-upper, side-left-lower, side-right-upper, side-right-lower
+TopLeft = "Ctrl+X"
+TopCenter = "Ctrl+B"
+# botones: TopLeft, TopCenter, TopRight,
+#          SideLeftUpper, SideLeftLower, SideRightUpper, SideRightLower,
+#          Pop (el botón rojo del D100N)
 ```
 
 ## Volumen
@@ -192,21 +201,21 @@ La extensión publica el identificador de la aplicación enfocada en el bus `dev
 
 ## Comandos personalizados
 
-Cualquier botón puede ejecutar un comando de shell. En la app, elige
-"Ejecutar comando…" en el menú de acción del control y escríbelo: se ejecuta
-con tu shell cada vez que pulses el control.
+Cualquier botón, o la pulsación de la rueda, puede ejecutar un comando de
+shell. En la app, elige "Ejecutar comando…" en el menú de acción del control y
+escríbelo: se ejecuta con `sh` cada vez que pulses el control.
 
 En `config.toml` esa asignación se guarda como tabla:
 
 ```toml
-[buttons.side-right-upper]
+[buttons.SideRightUpper]
 press = { command = "gnome-calculator" }
 ```
 
 Los atajos de teclado grabados se guardan igual:
 
 ```toml
-[buttons.top-left]
+[buttons.TopLeft]
 press = { chord = "Ctrl+Shift+T" }
 ```
 
@@ -232,26 +241,31 @@ versión. `packaging/build-deb.sh` genera el mismo paquete en local, en `dist/`.
 src/
   main.rs            entrada (adw::Application)
   i18n.rs            configuración de gettext
-  config.rs          config.toml: carga/guardado, keymap overrides
+  config.rs          config.toml: carga/guardado, perfiles, keymap overrides
   backend/
     keymap.rs        códigos físicos → identidad lógica (testeado)
     decoder.rs       eventos crudos → gestos semánticos (testeado)
+    gesture.rs       pulsación, pulsación larga y doble (testeado)
     device.rs        evdev: detección, grab exclusivo, hotplug, batería
-    focus.rs         sondeo D-Bus de la ventana activa (extensión de GNOME)
+    light.rs         luz del anillo del D100N, por hidraw o Bluetooth (testeado)
+    focus.rs         escucha D-Bus de la ventana activa (extensión de GNOME)
     actions.rs       ejecutor uinput + opciones de la UI (testeado)
   ui/
     mod.rs           ventana, ViewSwitcher, banner, toasts, cableado
     device_page.rs   pestaña Dispositivo (estado + mapa)
-    control_map.rs   mapa OpenLogi (foto + líneas + tarjetas)
-    general_page.rs  pestaña General (ruleta, comportamiento, aplicaciones)
+    control_map.rs   mapa de controles (dibujo + líneas + tarjetas)
+    general_page.rs  pestaña General (rueda, luz, comportamiento, aplicaciones)
+    light_group.rs   ajustes de la luz en la pestaña General
+    apps.rs          aplicaciones instaladas y cuál es la de cada ventana
+    app_dialog.rs    diálogo para añadir una aplicación
     chord_dialog.rs  diálogo de captura de atajos de teclado
     hud.rs           indicador en pantalla
     menu_entry.rs    icono del menú según el dial conectado
 po/                  traducciones (gettext)
 assets/              imágenes e iconos de los diales
 gnome-extension/     extensión que publica la ventana activa
-udev/                regla udev para permisos de input
-packaging/           paquete .deb
+udev/                reglas udev para acceder a los diales
+packaging/           paquete .deb, entrada de menú
 ```
 
 ## Limitaciones conocidas / hoja de ruta
@@ -266,7 +280,12 @@ packaging/           paquete .deb
   recurre al nodo `ABS_MISC` hermano (rango 0-255).
 - UI en gtk4-rs imperativo; estructura pensada para migrar a **relm4**.
 
+## Seguridad
+
+Informa de las vulnerabilidades en privado desde la pestaña Security
+([informar de una vulnerabilidad](https://github.com/gnacho/ulanzi-dial/security/advisories/new))
+en lugar de abrir una incidencia pública. Consulta [SECURITY.md](SECURITY.md).
+
 ## Créditos
 
 - Análisis del protocolo y mapa de teclas: AetherSDR #3232.
-- Fotos del dispositivo: material del fabricante (Ulanzi), recortado para el mapa.

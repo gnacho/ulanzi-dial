@@ -5,7 +5,10 @@
 GTK4 + libadwaita (Rust) configurator for the **Ulanzi Dial D100H** and
 **Ulanzi/JOBY Dial Mini D100N** on Linux.
 
-![device map](assets/device.png)
+<p align="center">
+  <img src="assets/device-d100h.svg" width="260" alt="Ulanzi Dial D100H">
+  <img src="assets/device-d100n.svg" width="260" alt="Dial Mini D100N">
+</p>
 
 ## What it does
 
@@ -13,11 +16,13 @@ GTK4 + libadwaita (Rust) configurator for the **Ulanzi Dial D100H** and
   service is not a real-time event channel, see AetherSDR #3232).
 - **Exclusive grab** (`EVIOCGRAB`): the multimedia keys the firmware emits do
   not leak to other applications.
-- Wheel (turn and press) and 7 buttons (3 on top + 2 per side) are assignable,
-  each control with its own action.
+- Every control is assignable, each with its own action: the wheel (turn and
+  press) and the buttons, 7 on the D100H (3 on top + 2 per side) and 1 on the
+  D100N.
+- Per-application profiles on GNOME, and control of the D100N's ring light.
 - Actions go through **uinput** (virtual keyboard/mouse): volume, brightness,
-  scroll, zoom, tracks, undo/redo, copy/paste, screenshot, lock, shortcuts and
-  custom commands.
+  scroll, zoom, tracks, play/pause, mute, undo/redo, copy/paste, screenshot,
+  lock, Super, shortcuts and custom commands.
 - On-screen HUD when turning (floating window; see the Wayland limitation
   below).
 - Keeps running when you close the window; launch it again to reopen it, or
@@ -40,7 +45,8 @@ extension for per-application profiles, which you still have to enable.
 
 ## Build and run
 
-System dependencies:
+System dependencies (Rust 1.85 or newer; Ubuntu 24.04 packages an older one, use
+[rustup](https://rustup.rs) there):
 
 ```bash
 # Fedora
@@ -69,22 +75,18 @@ for po in po/*.po; do
 done
 ```
 
-Menu entry at `~/.local/share/applications/dev.ulanzi.dial.desktop`:
+Menu entry and icons, one per model:
 
-```ini
-[Desktop Entry]
-Name=Ulanzi Dial
-Comment=Ulanzi Dial D100H configurator (wheel and buttons)
-Exec=ulanzi-dial
-Icon=dev.ulanzi.dial
-Type=Application
-Categories=GNOME;GTK;Utility;
-StartupNotify=true
+```bash
+install -Dm644 packaging/dev.ulanzi.dial.desktop -t ~/.local/share/applications
+icons=~/.local/share/icons/hicolor/scalable/apps
+install -Dm644 assets/device-d100n.svg $icons/dev.ulanzi.dial.svg
+install -Dm644 assets/device-d100h.svg $icons/dev.ulanzi.dial.d100h.svg
 ```
 
-The icon goes to
-`~/.local/share/icons/hicolor/256x256/apps/dev.ulanzi.dial.png` (you can crop
-it from `assets/device.png`).
+This menu entry always shows the D100N. For the D100H, set
+`Icon=dev.ulanzi.dial.d100h` in it; only the one from the `.deb` follows the
+connected dial.
 
 ## Permissions (required for evdev + uinput)
 
@@ -93,16 +95,20 @@ Without permissions the app cannot open `/dev/input/event*` nor write to
 
 If your user is already in the `input` group and `/dev/uinput` is
 `root:input 660`, there is nothing to do: check with `id` and
-`ls -l /dev/uinput`.
+`ls -l /dev/uinput`. The D100N's ring light over USB does need its rule.
 
-Otherwise, install the included udev rule:
+Otherwise, install the included udev rules:
 
 ```bash
-sudo cp udev/99-ulanzi-dial.rules /etc/udev/rules.d/
+sudo install -m644 udev/70-dial-mini.rules /etc/udev/rules.d/
+sudo install -m644 udev/99-ulanzi-dial.rules /etc/udev/rules.d/70-ulanzi-dial.rules
 sudo udevadm control --reload-rules && sudo udevadm trigger
 ```
 
-Log out and back in (or reboot) for it to take effect.
+Log out and back in (or reboot) for them to take effect.
+
+The `.deb` already includes them. Remove these copies if you switch to it: the
+ones in `/etc` take precedence and would hide later changes.
 
 ## D100H key map
 
@@ -144,20 +150,22 @@ USB, the udev rule. Breathing and blinking only last while the app is running.
 The red button takes three actions: press, double press and long press. A press
 is only delayed when one of the other two is assigned.
 
-With the dial paired you can check the map on your unit:
+With the dial connected you can check the map on your unit. Quit the app first,
+because it captures the dial:
 
 ```bash
-evtest   # pick the "Ulanzi Dial Keyboard" device
+evtest   # pick the "Ulanzi Dial" or "Dial Mini" keyboard
 ```
 
 If your unit differs, edit `~/.config/ulanzi-dial/config.toml`:
 
 ```toml
 [keymap]
-top-left = "Ctrl+X"
-top-center = "Ctrl+C"
-# keys: top-left, top-center, top-right,
-#       side-left-upper, side-left-lower, side-right-upper, side-right-lower
+TopLeft = "Ctrl+X"
+TopCenter = "Ctrl+B"
+# buttons: TopLeft, TopCenter, TopRight,
+#          SideLeftUpper, SideLeftLower, SideRightUpper, SideRightLower,
+#          Pop (the red button of the D100N)
 ```
 
 ## Volume
@@ -212,21 +220,21 @@ errors.
 
 ## Custom commands
 
-Any button can run a shell command. In the app, pick "Ejecutar comando…"
-(Run command) in a control's action menu and type it: the command runs through
-your shell every time you press the control.
+Any button, or pressing the wheel, can run a shell command. In the app, pick
+"Run command…" in the control's action menu and type it: the command runs
+through `sh` every time you press the control.
 
 In `config.toml` the same binding is stored as a table:
 
 ```toml
-[buttons.side-right-upper]
+[buttons.SideRightUpper]
 press = { command = "gnome-calculator" }
 ```
 
 Recorded keyboard shortcuts are stored the same way:
 
 ```toml
-[buttons.top-left]
+[buttons.TopLeft]
 press = { chord = "Ctrl+Shift+T" }
 ```
 
@@ -252,26 +260,31 @@ release. `packaging/build-deb.sh` builds the same package locally into `dist/`.
 src/
   main.rs            entry point (adw::Application)
   i18n.rs            gettext setup
-  config.rs          config.toml: load/save, keymap overrides
+  config.rs          config.toml: load/save, per-app profiles, keymap overrides
   backend/
     keymap.rs        physical codes to logical identity (tested)
     decoder.rs       raw events to semantic gestures (tested)
+    gesture.rs       press, long press and double press (tested)
     device.rs        evdev: detection, exclusive grab, hotplug, battery
+    light.rs         D100N ring light, over hidraw or Bluetooth (tested)
     focus.rs         D-Bus listener for the focused window (GNOME extension)
     actions.rs       uinput executor + UI options (tested)
   ui/
     mod.rs           window, ViewSwitcher, banner, toasts, wiring
     device_page.rs   Device tab (status + map)
-    control_map.rs   control map (photo + leader lines + cards)
-    general_page.rs  General tab (wheel, behaviour, applications)
+    control_map.rs   control map (drawing + leader lines + cards)
+    general_page.rs  General tab (wheel, light, behaviour, applications)
+    light_group.rs   ring light settings in the General tab
+    apps.rs          installed applications, matched to their windows
+    app_dialog.rs    dialog to add an application
     chord_dialog.rs  keyboard shortcut recorder dialog
     hud.rs           on-screen indicator
     menu_entry.rs    menu icon matching the connected dial
 po/                  translations (gettext)
 assets/              dial pictures and icons
 gnome-extension/     extension publishing the focused window
-udev/                udev rule for input permissions
-packaging/           .deb package
+udev/                udev rules for access to the dials
+packaging/           .deb package, menu entry
 ```
 
 ## Known limitations / roadmap
@@ -295,4 +308,3 @@ instead of opening a public issue. See [SECURITY.md](SECURITY.md).
 ## Credits
 
 - Protocol analysis and key map: AetherSDR #3232.
-- Device photos: manufacturer material (Ulanzi), cropped for the map.
