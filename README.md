@@ -137,6 +137,10 @@ The Device tab switches to the connected model. The D100N emits the same wheel
 codes and `KEY_LEFTMETA` for its red button, over Bluetooth and over USB. Its
 udev rule is `udev/70-dial-mini.rules`.
 
+Its ring light can be off, steady, breathing or blinking, with adjustable
+brightness (General tab). Over Bluetooth that needs no extra permissions; over
+USB, the udev rule. Breathing and blinking only last while the app is running.
+
 The red button takes three actions: press, double press and long press. A press
 is only delayed when one of the other two is assigned.
 

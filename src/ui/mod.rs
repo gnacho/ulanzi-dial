@@ -7,6 +7,7 @@ pub mod control_map;
 pub mod device_page;
 pub mod general_page;
 pub mod hud;
+pub mod light_group;
 pub mod menu_entry;
 
 use std::cell::{Cell, RefCell};
@@ -22,6 +23,7 @@ use crate::backend::decoder::DialEvent;
 use crate::backend::device::{self, BackendMsg, ReaderConfig};
 use crate::backend::gesture::{Gesture, PressTracker, Step};
 use crate::backend::keymap::{ButtonId, Model};
+use crate::backend::light::{self, Request, Route};
 use crate::config::{Config, Slot, VolumeMode};
 use crate::i18n::{gettext, gettext_f};
 use control_map::Highlight;
@@ -156,8 +158,9 @@ pub fn activate(app: &adw::Application, background: bool) {
             keymap: config.keymap(),
             exclusive_grab: config.exclusive_grab,
         },
-        tx,
+        tx.clone(),
     );
+    let light_requests = light::spawn(tx);
 
     // --- ventana ---
     let window = adw::ApplicationWindow::new(app);
@@ -285,9 +288,22 @@ pub fn activate(app: &adw::Application, background: bool) {
         });
     }
 
+    let light = light_group::LightGroup::new({
+        let requests = light_requests.clone();
+        let config = shared.config.clone();
+        move |light| {
+            {
+                let mut config = config.borrow_mut();
+                config.light = Some(light);
+                config.save();
+            }
+            let _ = requests.send(Request::Set(light));
+        }
+    });
     let general = general_page::build(
         shared.config.clone(),
         recent,
+        &light.widget,
         {
             let overlay = overlay.clone();
             move |toast| overlay.add_toast(toast)
@@ -327,7 +343,20 @@ pub fn activate(app: &adw::Application, background: bool) {
         gtk::glib::spawn_future_local(async move {
             while let Ok(msg) = rx.recv().await {
                 match msg {
-                    BackendMsg::Connected { name, model, usb } => {
+                    BackendMsg::Connected {
+                        name,
+                        model,
+                        usb,
+                        address,
+                    } => {
+                        let route = match address {
+                            _ if usb => Some(Route::Usb),
+                            address => address.map(Route::Bluetooth),
+                        };
+                        if let (Model::D100N, Some(route)) = (model, route) {
+                            let _ = light_requests
+                                .send(Request::Connect(route, shared.config.borrow().light));
+                        }
                         if shared.config.borrow().model != model {
                             let mut cfg = shared.config.borrow_mut();
                             cfg.model = model;
@@ -345,12 +374,17 @@ pub fn activate(app: &adw::Application, background: bool) {
                             press.cancel();
                         }
                         shared.banner.set_revealed(true);
+                        let _ = light_requests.send(Request::Disconnect);
+                        light.show(None);
                         device.borrow_mut().set_disconnected();
                         shared.toast(gettext("Dial disconnected"));
                     }
                     BackendMsg::Battery(pct) => {
                         device.borrow_mut().set_battery(pct);
                     }
+                    // It can arrive after the dial has gone.
+                    BackendMsg::Light(state) if !shared.banner.is_revealed() => light.show(state),
+                    BackendMsg::Light(_) => {}
                     BackendMsg::Event(ev) => {
                         handle_event(&shared, &device, &hud, ev);
                     }

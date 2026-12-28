@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: ulanzi-dial\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 15:51+0400\n"
+"POT-Creation-Date: 2026-12-28 16:46+0400\n"
 "PO-Revision-Date: 2026-12-28 14:18+0400\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -31,7 +31,7 @@ msgstr "Desplazamiento"
 msgid "Horizontal"
 msgstr "Horizontal"
 
-#: src/backend/actions.rs
+#: src/backend/actions.rs src/ui/light_group.rs
 msgid "Brightness"
 msgstr "Brillo"
 
@@ -414,6 +414,30 @@ msgstr "Funciona en segundo plano, sin abrir la ventana"
 #: src/ui/general_page.rs
 msgid "Applications"
 msgstr "Aplicaciones"
+
+#: src/ui/light_group.rs
+msgid "Light"
+msgstr "Luz"
+
+#: src/ui/light_group.rs
+msgid "Ring"
+msgstr "Anillo"
+
+#: src/ui/light_group.rs
+msgid "Off"
+msgstr "Apagada"
+
+#: src/ui/light_group.rs
+msgid "Steady"
+msgstr "Fija"
+
+#: src/ui/light_group.rs
+msgid "Breathing"
+msgstr "Respirando"
+
+#: src/ui/light_group.rs
+msgid "Blinking"
+msgstr "Parpadeando"
 
 #: src/ui/mod.rs
 msgid ""

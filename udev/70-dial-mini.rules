@@ -1,4 +1,6 @@
 # Ulanzi/JOBY D100N "Dial Mini": access for the logged-in desktop user.
 # Must sort before 73-seat-late.rules, which applies the uaccess tag.
 SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="Dial Mini*", TAG+="uaccess"
+# Ring light over USB: only the vendor interface, not the ones with the keys.
+SUBSYSTEM=="hidraw", ATTRS{modalias}=="usb:vFFF1p00D2*in03", TAG+="uaccess"
 KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess", OPTIONS+="static_node=uinput"

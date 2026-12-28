@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use crate::backend::actions::Action;
 use crate::backend::gesture::Gesture;
 use crate::backend::keymap::{parse_combo, ButtonId, KeyMap, Model};
+use crate::backend::light::Light;
 
 /// Something of the dial that takes an action.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -92,6 +93,9 @@ pub struct Config {
     pub dial_rotate: Action,
     pub dial_press: Action,
 
+    /// Ring light of the D100N; None until it is changed in the app.
+    pub light: Option<Light>,
+
     /// Asignación por botón físico (claves kebab-case: "top-left", …).
     pub buttons: HashMap<ButtonId, ControlBinding>,
 
@@ -169,6 +173,7 @@ impl Default for Config {
             autostart: false,
             dial_rotate: Action::Volume,
             dial_press: Action::Mute,
+            light: None,
             buttons,
             keymap: HashMap::new(),
             profiles: BTreeMap::new(),

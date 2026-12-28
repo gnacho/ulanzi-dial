@@ -19,6 +19,7 @@ use gtk4::{gio, glib};
 
 use super::decoder::{Decoder, DialEvent, RawKeyEvent};
 use super::keymap::{KeyMap, Model};
+use super::light::Light;
 
 /// Mensajes del hilo lector hacia la UI.
 #[derive(Clone, Debug)]
@@ -28,10 +29,14 @@ pub enum BackendMsg {
         name: String,
         model: Model,
         usb: bool,
+        /// Bluetooth address of the dial.
+        address: Option<String>,
     },
     Disconnected,
     /// Battery level, 0-100.
     Battery(u8),
+    /// Ring light of the dial, if it could be read.
+    Light(Option<Light>),
 }
 
 const RESCAN_INTERVAL: Duration = Duration::from_secs(1);
@@ -68,8 +73,16 @@ fn emits_mapped_key(keys: &AttributeSetRef<Key>, map: &KeyMap) -> bool {
 
 /// Battery level as reported by BlueZ for the dial with this Bluetooth address.
 fn bluez_battery(address: &str) -> Option<u8> {
-    let object = format!("/dev_{}", address.to_uppercase().replace(':', "_"));
-    let reply = gio::bus_get_sync(gio::BusType::System, None::<&gio::Cancellable>)
+    battery_in_objects(&bluez_objects()?, &bluez_path(address))
+}
+
+/// End of the BlueZ object path of the device with this address.
+pub(super) fn bluez_path(address: &str) -> String {
+    format!("/dev_{}", address.to_uppercase().replace(':', "_"))
+}
+
+pub(super) fn bluez_objects() -> Option<glib::Variant> {
+    gio::bus_get_sync(gio::BusType::System, None::<&gio::Cancellable>)
         .ok()?
         .call_sync(
             Some("org.bluez"),
@@ -82,8 +95,7 @@ fn bluez_battery(address: &str) -> Option<u8> {
             1000,
             None::<&gio::Cancellable>,
         )
-        .ok()?;
-    battery_in_objects(&reply, &object)
+        .ok()
 }
 
 /// Looks `object` up in a `GetManagedObjects` reply (`(a{oa{sa{sv}}})`).
@@ -244,7 +256,12 @@ fn reader_loop(cfg: ReaderConfig, tx: Sender<BackendMsg>) {
             take_over(path, device, cfg.exclusive_grab);
         }
 
-        let _ = tx.send_blocking(BackendMsg::Connected { name, model, usb });
+        let _ = tx.send_blocking(BackendMsg::Connected {
+            name,
+            model,
+            usb,
+            address: address.clone(),
+        });
         // BlueZ can be slow to answer while the dial connects: the first read
         // must not hold up the events.
         {

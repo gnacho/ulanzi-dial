@@ -134,6 +134,11 @@ La pestaña Dispositivo cambia según el modelo conectado. El D100N emite los
 mismos códigos de rueda y `KEY_LEFTMETA` en su botón rojo, por Bluetooth y por
 USB. Su regla udev es `udev/70-dial-mini.rules`.
 
+La luz de su anillo puede estar apagada, fija, respirando o parpadeando, con
+brillo ajustable (pestaña General). Por Bluetooth no necesita más permisos; por
+USB, la regla udev. Respirar y parpadear solo duran mientras la app está en
+marcha.
+
 El botón rojo admite tres acciones: pulsación, doble pulsación y pulsación
 larga. La pulsación solo se retrasa si alguna de las otras dos está asignada.
 

@@ -184,6 +184,7 @@ impl AppList {
 pub fn build(
     config: Rc<RefCell<Config>>,
     recent: Rc<RefCell<Vec<String>>>,
+    light: &adw::PreferencesGroup,
     on_toast: impl Fn(adw::Toast) + 'static,
     on_edit: impl Fn(Option<String>) + 'static,
     on_change: impl Fn() + 'static,
@@ -246,6 +247,7 @@ pub fn build(
     grp_dial.add(&invert);
 
     groups.append(&grp_dial);
+    groups.append(light);
 
     // ---------- Comportamiento ----------
     let grp_beh = adw::PreferencesGroup::new();
