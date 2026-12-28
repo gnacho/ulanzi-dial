@@ -1,39 +1,192 @@
-//! Pestaña "General": opciones genéricas (ruleta, comportamiento, perfil).
+//! Pestaña "General": opciones genéricas (ruleta, comportamiento, aplicaciones).
 
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::rc::Rc;
 
 use adw::prelude::*;
 use gtk4 as gtk;
+use gtk4::glib;
 use libadwaita as adw;
 
+use super::app_dialog;
+use super::apps::{Apps, GLOBAL_ICON};
 use crate::config::Config;
 use crate::i18n::{gettext, gettext_f};
 
-/// Filas del selector de perfil y cuál queda marcada.
-///
-/// La fila 0 es siempre "Global" y no sale de la configuración, así que lo que
-/// se devuelve son las demás y un índice ya desplazado. Va aparte del widget
-/// para poder comprobarla sin levantar GTK.
-fn opciones_perfil(cfg: &Config) -> (Vec<String>, u32) {
-    // `profiles` es un BTreeMap, así que las claves ya salen ordenadas y no
-    // hay que volver a ordenarlas aquí.
-    let nombres: Vec<String> = cfg.profiles.keys().cloned().collect();
-    let selected = cfg
-        .pinned_profile
-        .as_ref()
-        // Un perfil fijado que ya no existe cae a "Global" en vez de dejar
-        // marcada una fila que no está.
-        .and_then(|p| nombres.iter().position(|k| k == p))
-        .map(|i| i as u32 + 1)
-        .unwrap_or(0);
-    (nombres, selected)
+/// Fills the Applications group: Global and one row per profile.
+fn fill_apps(list: &Rc<AppList>) {
+    for row in list.rows.borrow_mut().drain(..) {
+        list.group.remove(&row);
+    }
+    let apps = Apps::load();
+
+    let global = adw::ActionRow::builder()
+        .title(gettext("Global"))
+        .subtitle(gettext("Used everywhere else"))
+        .activatable(true)
+        .build();
+    global.add_prefix(&gtk::Image::from_icon_name(GLOBAL_ICON));
+    global.add_suffix(&gtk::Image::from_icon_name("go-next-symbolic"));
+    global.connect_activated({
+        let list = list.clone();
+        move |_| (list.on_edit)(None)
+    });
+    list.add_row(&global);
+
+    let profiles: Vec<(String, usize)> = list
+        .config
+        .borrow()
+        .profiles
+        .iter()
+        .map(|(id, profile)| (id.clone(), profile.changes()))
+        .collect();
+    for (id, changes) in profiles {
+        let app = apps.get(&id);
+        let row = adw::ActionRow::builder()
+            .title(glib::markup_escape_text(&app.name))
+            .subtitle(match changes {
+                0 => gettext("No actions changed"),
+                1 => gettext("1 action changed"),
+                n => gettext_f("{count} actions changed", &[("count", &n.to_string())]),
+            })
+            .activatable(true)
+            .build();
+        let icon = gtk::Image::from_gicon(&app.icon);
+        icon.set_icon_size(gtk::IconSize::Large);
+        row.add_prefix(&icon);
+
+        let remove = gtk::Button::builder()
+            .icon_name("user-trash-symbolic")
+            .tooltip_text(gettext("Remove"))
+            .valign(gtk::Align::Center)
+            .css_classes(["flat"])
+            .build();
+        remove.connect_clicked({
+            let list = list.clone();
+            let id = id.clone();
+            let name = app.name.clone();
+            move |_| remove_app(&list, &id, &name)
+        });
+        row.add_suffix(&remove);
+        row.add_suffix(&gtk::Image::from_icon_name("go-next-symbolic"));
+        row.connect_activated({
+            let list = list.clone();
+            move |_| (list.on_edit)(Some(id.clone()))
+        });
+        list.add_row(&row);
+    }
+
+    let add = adw::ActionRow::builder()
+        .title(gettext("Add application"))
+        .activatable(true)
+        .build();
+    add.add_prefix(&gtk::Image::from_icon_name("list-add-symbolic"));
+    add.add_suffix(&gtk::Image::from_icon_name("go-next-symbolic"));
+    add.connect_activated({
+        let list = list.clone();
+        move |row| {
+            let parent = row.root().and_downcast::<gtk::Window>();
+            choose_app(&list, parent.as_ref());
+        }
+    });
+    list.add_row(&add);
+}
+
+/// Offers the applications that have no profile yet.
+fn choose_app(list: &Rc<AppList>, parent: Option<&gtk::Window>) {
+    let apps = Apps::load();
+    let added: Vec<String> = list
+        .config
+        .borrow()
+        .profiles
+        .keys()
+        .map(|id| apps.resolve(id))
+        .collect();
+    let mut recent = list.recent.borrow().clone();
+    recent.retain(|id| !added.contains(id));
+    let mut others = apps.shown().to_vec();
+    others.retain(|id| !added.contains(id) && !recent.contains(id));
+
+    let list = list.clone();
+    app_dialog::present(parent, &apps, &recent, &others, move |id| {
+        {
+            let mut config = list.config.borrow_mut();
+            config.profiles.entry(id.clone()).or_default();
+            config.save();
+        }
+        (list.on_change)();
+        (list.on_edit)(Some(id));
+    });
+}
+
+fn remove_app(list: &Rc<AppList>, id: &str, name: &str) {
+    let removed = {
+        let mut config = list.config.borrow_mut();
+        let removed = config.profiles.remove(id);
+        config.save();
+        removed
+    };
+    let Some(profile) = removed else {
+        return;
+    };
+    refresh_later(list);
+
+    let toast = adw::Toast::new(&glib::markup_escape_text(&gettext_f(
+        "{app} removed",
+        &[("app", name)],
+    )));
+    toast.set_button_label(Some(&gettext("Undo")));
+    toast.connect_button_clicked({
+        let list = list.clone();
+        let id = id.to_string();
+        move |_| {
+            {
+                let mut config = list.config.borrow_mut();
+                config.profiles.insert(id.clone(), profile.clone());
+                config.save();
+            }
+            refresh_later(&list);
+        }
+    });
+    (list.on_toast)(toast);
+}
+
+/// Rebuilds the rows once the click that asked for it is over: it may come
+/// from one of them.
+fn refresh_later(list: &Rc<AppList>) {
+    let list = list.clone();
+    glib::idle_add_local_once(move || {
+        fill_apps(&list);
+        (list.on_change)();
+    });
+}
+
+struct AppList {
+    config: Rc<RefCell<Config>>,
+    /// Ids of the applications used lately, last one first.
+    recent: Rc<RefCell<Vec<String>>>,
+    group: adw::PreferencesGroup,
+    rows: RefCell<Vec<adw::ActionRow>>,
+    on_toast: Rc<dyn Fn(adw::Toast)>,
+    /// Opens the actions of an application, or the global ones.
+    on_edit: Box<dyn Fn(Option<String>)>,
+    /// The list of applications changed.
+    on_change: Box<dyn Fn()>,
+}
+
+impl AppList {
+    fn add_row(&self, row: &adw::ActionRow) {
+        self.group.add(row);
+        self.rows.borrow_mut().push(row.clone());
+    }
 }
 
 pub fn build(
     config: Rc<RefCell<Config>>,
-    on_toast: impl Fn(String) + 'static,
-    on_profile_changed: impl Fn() + 'static,
+    recent: Rc<RefCell<Vec<String>>>,
+    on_toast: impl Fn(adw::Toast) + 'static,
+    on_edit: impl Fn(Option<String>) + 'static,
+    on_change: impl Fn() + 'static,
 ) -> gtk::Widget {
     let page = gtk::Box::new(gtk::Orientation::Vertical, 0);
     page.set_margin_start(18);
@@ -46,7 +199,7 @@ pub fn build(
     clamp.set_child(Some(&groups));
     page.append(&clamp);
 
-    let on_toast = Rc::new(on_toast);
+    let on_toast: Rc<dyn Fn(adw::Toast)> = Rc::new(on_toast);
 
     // ---------- Ruleta ----------
     let grp_dial = adw::PreferencesGroup::new();
@@ -125,7 +278,9 @@ pub fn build(
             let mut c = config.borrow_mut();
             c.exclusive_grab = row.is_active();
             c.save();
-            toast(gettext("Takes effect the next time the dial reconnects"));
+            toast(adw::Toast::new(&gettext(
+                "Takes effect the next time the dial reconnects",
+            )));
         });
     }
     grp_beh.add(&grab);
@@ -148,84 +303,22 @@ pub fn build(
     grp_beh.add(&autostart);
     groups.append(&grp_beh);
 
-    // ---------- Perfil ----------
-    let grp_profile = adw::PreferencesGroup::new();
-    grp_profile.set_title(&gettext("Profile"));
-    let profile_row = adw::ComboRow::new();
-    profile_row.set_title(&gettext("Application"));
-    profile_row.set_subtitle(&gettext("Global uses the bindings from the Device tab. With an application selected, changes are saved only to its profile."));
-
-    let model = gtk::StringList::new(&[&gettext("Global")]);
-    profile_row.set_model(Some(&model));
-
-    // Los perfiles nacen solos: editar un botón con una aplicación delante crea
-    // el suyo (#22). La lista se rehace cada vez que se entra en la pestaña, o
-    // el perfil recién creado no aparecería hasta reiniciar la app, que es
-    // justo el primer camino que recorre quien estrena la función.
-    //
-    // `keys` va compartida porque el manejador del combo tiene que leer la
-    // lista de AHORA y no la copia que había al construir la página.
-    let keys: Rc<RefCell<Vec<String>>> = Rc::new(RefCell::new(Vec::new()));
-    // `set_selected` emite `selected-notify`, así que sin este pestillo un
-    // refresco escribiría en la configuración el perfil que acaba de leer de
-    // ella. El manejador lo mira ANTES de pedir el `borrow_mut`: el pestillo
-    // también evita que ese préstamo choque con el de lectura del refresco.
-    let refrescando = Rc::new(Cell::new(false));
-
-    let rellena: Rc<dyn Fn()> = {
-        let config = config.clone();
-        let keys = keys.clone();
-        let model = model.clone();
-        let row = profile_row.clone();
-        let refrescando = refrescando.clone();
-        Rc::new(move || {
-            refrescando.set(true);
-
-            let (nombres, selected) = opciones_perfil(&config.borrow());
-
-            let refs: Vec<&str> = nombres.iter().map(|s| s.as_str()).collect();
-            // Se conserva la fila 0 ("Global"), que no sale de la configuración.
-            model.splice(1, model.n_items().saturating_sub(1), &refs);
-            row.set_selected(selected);
-            *keys.borrow_mut() = nombres;
-
-            refrescando.set(false);
-        })
-    };
-    rellena();
-
-    {
-        let toast = on_toast.clone();
-        let refresh = on_profile_changed;
-        let keys = keys.clone();
-        let refrescando = refrescando.clone();
-        profile_row.connect_selected_notify(move |row| {
-            if refrescando.get() {
-                return;
-            }
-            let idx = row.selected();
-            let key = if idx == 0 {
-                None
-            } else {
-                keys.borrow().get(idx as usize - 1).cloned()
-            };
-            let mut c = config.borrow_mut();
-            c.pinned_profile = key.clone();
-            c.save();
-            drop(c);
-            refresh();
-            match key {
-                Some(name) => toast(gettext_f("Pinned profile: {name}", &[("name", &name)])),
-                None => toast(gettext("Global profile")),
-            }
-        });
-    }
-
-    // Al volver a la pestaña se rehace la lista: es el momento en el que el
-    // usuario puede ver un perfil creado mientras estaba en otra.
-    profile_row.connect_map(move |_| rellena());
-    grp_profile.add(&profile_row);
-    groups.append(&grp_profile);
+    // ---------- Aplicaciones ----------
+    let group = adw::PreferencesGroup::new();
+    group.set_title(&gettext("Applications"));
+    let list = Rc::new(AppList {
+        config,
+        recent,
+        group: group.clone(),
+        rows: RefCell::default(),
+        on_toast,
+        on_edit: Box::new(on_edit),
+        on_change: Box::new(on_change),
+    });
+    // Se rehace al entrar en la pestaña: mientras tanto han podido cambiar
+    // las acciones y las aplicaciones usadas.
+    group.connect_map(move |_| fill_apps(&list));
+    groups.append(&group);
 
     page.upcast()
 }
@@ -264,63 +357,6 @@ pub fn set_autostart(enabled: bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn cfg_con(perfiles: &[&str], pinned: Option<&str>) -> Config {
-        let mut cfg = Config::default();
-        for nombre in perfiles {
-            cfg.profiles
-                .insert((*nombre).to_string(), Default::default());
-        }
-        cfg.pinned_profile = pinned.map(|p| p.to_string());
-        cfg
-    }
-
-    #[test]
-    fn el_selector_lista_los_perfiles_en_orden_bajo_global() {
-        // El orden lo pone el BTreeMap de la configuración, no esta función.
-        // Se comprueba igualmente, y con ocho nombres, porque cambiarlo por un
-        // HashMap haría que la lista bailase entre arranques y aquí es donde
-        // se vería.
-        let (nombres, selected) = opciones_perfil(&cfg_con(
-            &[
-                "kdenlive", "gimp", "inkscape", "firefox", "blender", "ardour", "zed", "mpv",
-            ],
-            None,
-        ));
-        assert_eq!(
-            nombres,
-            vec!["ardour", "blender", "firefox", "gimp", "inkscape", "kdenlive", "mpv", "zed"]
-        );
-        assert_eq!(selected, 0, "sin perfil fijado manda Global");
-    }
-
-    #[test]
-    fn el_perfil_fijado_queda_marcado_contando_la_fila_global() {
-        let (_, selected) = opciones_perfil(&cfg_con(&["kdenlive", "gimp"], Some("kdenlive")));
-        assert_eq!(
-            selected, 2,
-            "gimp es la 1 y kdenlive la 2: Global ocupa la 0"
-        );
-    }
-
-    #[test]
-    fn un_perfil_fijado_que_ya_no_existe_cae_a_global() {
-        // Pasa al borrar a mano un perfil del config.toml: la fila marcada no
-        // puede quedar apuntando a algo que no está en la lista.
-        let (_, selected) = opciones_perfil(&cfg_con(&["gimp"], Some("inkscape")));
-        assert_eq!(selected, 0);
-    }
-
-    #[test]
-    fn la_lista_sale_de_la_configuracion_de_ese_momento() {
-        // El defecto de #22: un perfil nacido al editar un botón con una
-        // aplicación delante tiene que aparecer sin reiniciar la app.
-        let mut cfg = cfg_con(&["gimp"], None);
-        assert_eq!(opciones_perfil(&cfg).0, vec!["gimp"]);
-        cfg.profiles
-            .insert("inkscape".to_string(), Default::default());
-        assert_eq!(opciones_perfil(&cfg).0, vec!["gimp", "inkscape"]);
-    }
 
     #[test]
     fn autostart_entry_has_absolute_exec_and_icon() {

@@ -179,13 +179,13 @@ changes: that was what made a single detent jump 30 points.
 
 ## Per-application profiles
 
-Each application can have its own bindings for the seven buttons. The wheel
-(turn and press) is always global: volume and mute mean the same thing
-everywhere.
+Each application can have its own actions for the buttons and the wheel (turn
+and press). They apply while that application is in front.
 
-Profiles are implicit: with the application in the foreground, change a
-binding in the Device tab and it is stored in that application's profile.
-Buttons you do not touch keep using the global binding.
+In the General tab, "Add application" lists the installed applications, the
+ones you used last first. Adding one opens it in the Device tab, where the menu at the top
+right chooses whose actions you are changing. Actions you do not touch keep
+following the global ones, and the × next to a changed one makes it global again.
 
 For the app to know which window is focused it needs a GNOME Shell extension,
 because GNOME does not let a regular program query it (Mutter's introspection
@@ -205,9 +205,6 @@ The extension publishes the focused application id on the
 on Wayland GNOME Shell cannot be reloaded live. If the extension is missing or
 disabled, the app works the same and stays on the global profile, with no
 errors.
-
-In the General tab you can pin a profile by hand (`Global` or one specific
-application). The pinned profile wins over the focused window.
 
 ## Custom commands
 
@@ -262,7 +259,7 @@ src/
     mod.rs           window, ViewSwitcher, banner, toasts, wiring
     device_page.rs   Device tab (status + map)
     control_map.rs   control map (photo + leader lines + cards)
-    general_page.rs  General tab (wheel, behaviour, profile)
+    general_page.rs  General tab (wheel, behaviour, applications)
     chord_dialog.rs  keyboard shortcut recorder dialog
     hud.rs           on-screen indicator
 po/                  translations (gettext)

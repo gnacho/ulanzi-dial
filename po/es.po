@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: ulanzi-dial\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 15:32+0400\n"
+"POT-Creation-Date: 2026-12-28 15:51+0400\n"
 "PO-Revision-Date: 2026-12-28 14:18+0400\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -51,7 +51,7 @@ msgstr "Silenciar"
 msgid "Play / Pause"
 msgstr "Play / Pausa"
 
-#: src/backend/actions.rs
+#: src/backend/actions.rs src/ui/general_page.rs
 msgid "Undo"
 msgstr "Deshacer"
 
@@ -126,6 +126,22 @@ msgstr "Botón rojo"
 #: src/main.rs
 msgid "Start without showing the window"
 msgstr "Arrancar sin mostrar la ventana"
+
+#: src/ui/app_dialog.rs src/ui/general_page.rs
+msgid "Add application"
+msgstr "Añadir aplicación"
+
+#: src/ui/app_dialog.rs
+msgid "Search applications"
+msgstr "Buscar aplicaciones"
+
+#: src/ui/app_dialog.rs
+msgid "No applications found"
+msgstr "No se han encontrado aplicaciones"
+
+#: src/ui/app_dialog.rs
+msgid "Recently used"
+msgstr "Usadas recientemente"
 
 #: src/ui/chord_dialog.rs
 msgid "New tab"
@@ -220,6 +236,14 @@ msgid "notify-send \"Hello from the dial\""
 msgstr "notify-send \"Hola desde el dial\""
 
 #: src/ui/control_map.rs
+msgid "Wheel · turn"
+msgstr "Rueda · girar"
+
+#: src/ui/control_map.rs
+msgid "Wheel · press"
+msgstr "Rueda · pulsar"
+
+#: src/ui/control_map.rs
 msgid "Red button · press"
 msgstr "Botón rojo · pulsar"
 
@@ -232,10 +256,6 @@ msgid "Red button · long press"
 msgstr "Botón rojo · pulsación larga"
 
 #: src/ui/control_map.rs
-msgid "No shortcut"
-msgstr "Sin atajo"
-
-#: src/ui/control_map.rs
 msgid "Record another keyboard shortcut"
 msgstr "Grabar otro atajo de teclado"
 
@@ -244,12 +264,16 @@ msgid "This action does not run through a shortcut"
 msgstr "Esta acción no se ejecuta con un atajo"
 
 #: src/ui/control_map.rs
-msgid "Wheel · turn"
-msgstr "Rueda · girar"
+msgid "No shortcut"
+msgstr "Sin atajo"
+
+#: src/ui/control_map.rs src/ui/device_page.rs src/ui/general_page.rs
+msgid "Global"
+msgstr "Global"
 
 #: src/ui/control_map.rs
-msgid "Wheel · press"
-msgstr "Rueda · pulsar"
+msgid "Use the Global action"
+msgstr "Usar la acción Global"
 
 #: src/ui/device_page.rs
 msgid "Looking for the dial…"
@@ -258,6 +282,14 @@ msgstr "Buscando el dial…"
 #: src/ui/device_page.rs
 msgid "Control layout"
 msgstr "Distribución de controles"
+
+#: src/ui/device_page.rs
+msgid "Application whose actions you are changing"
+msgstr "Aplicación cuyas acciones estás cambiando"
+
+#: src/ui/device_page.rs
+msgid "Changes apply only while {app} is in front."
+msgstr "Los cambios solo se aplican con {app} en primer plano."
 
 #: src/ui/device_page.rs
 msgid ""
@@ -286,6 +318,30 @@ msgstr "Conectado por USB"
 #: src/ui/device_page.rs
 msgid "Disconnected"
 msgstr "Desconectado"
+
+#: src/ui/general_page.rs
+msgid "Used everywhere else"
+msgstr "Se usa en todo lo demás"
+
+#: src/ui/general_page.rs
+msgid "No actions changed"
+msgstr "Ninguna acción cambiada"
+
+#: src/ui/general_page.rs
+msgid "1 action changed"
+msgstr "1 acción cambiada"
+
+#: src/ui/general_page.rs
+msgid "{count} actions changed"
+msgstr "{count} acciones cambiadas"
+
+#: src/ui/general_page.rs
+msgid "Remove"
+msgstr "Quitar"
+
+#: src/ui/general_page.rs
+msgid "{app} removed"
+msgstr "{app} se ha quitado"
 
 #: src/ui/general_page.rs
 msgid "Wheel"
@@ -356,32 +412,8 @@ msgid "Runs in the background, without opening the window"
 msgstr "Funciona en segundo plano, sin abrir la ventana"
 
 #: src/ui/general_page.rs
-msgid "Profile"
-msgstr "Perfil"
-
-#: src/ui/general_page.rs
-msgid "Application"
-msgstr "Aplicación"
-
-#: src/ui/general_page.rs
-msgid ""
-"Global uses the bindings from the Device tab. With an application selected, "
-"changes are saved only to its profile."
-msgstr ""
-"Global usa las asignaciones de la pestaña Dispositivo. Con una aplicación "
-"elegida, los cambios se guardan solo en su perfil."
-
-#: src/ui/general_page.rs
-msgid "Global"
-msgstr "Global"
-
-#: src/ui/general_page.rs
-msgid "Pinned profile: {name}"
-msgstr "Perfil fijado: {name}"
-
-#: src/ui/general_page.rs src/ui/mod.rs
-msgid "Global profile"
-msgstr "Perfil global"
+msgid "Applications"
+msgstr "Aplicaciones"
 
 #: src/ui/mod.rs
 msgid ""
@@ -418,10 +450,6 @@ msgstr "Menú principal"
 #: src/ui/mod.rs
 msgid "Device"
 msgstr "Dispositivo"
-
-#: src/ui/mod.rs
-msgid "Profile: {name}"
-msgstr "Perfil: {name}"
 
 #: src/ui/mod.rs
 msgid "General"
