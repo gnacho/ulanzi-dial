@@ -15,8 +15,8 @@
 //!    segundos llega como pulsación y liberación con 10 ms de diferencia, así
 //!    que no hay pulsación larga.
 //!
-//! Por eso cada control tiene una sola acción y el decoder no acumula estado
-//! de tiempo.
+//! El decoder no acumula estado de tiempo: las pulsaciones largas y dobles de
+//! los botones las distingue `gesture`.
 
 use evdev::Key;
 

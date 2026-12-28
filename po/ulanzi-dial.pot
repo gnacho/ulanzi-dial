@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: ulanzi-dial\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 14:55+0400\n"
+"POT-Creation-Date: 2026-12-28 15:00+0400\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -219,6 +219,18 @@ msgstr ""
 
 #: src/ui/control_map.rs
 msgid "notify-send \"Hello from the dial\""
+msgstr ""
+
+#: src/ui/control_map.rs
+msgid "Red button · press"
+msgstr ""
+
+#: src/ui/control_map.rs
+msgid "Red button · double press"
+msgstr ""
+
+#: src/ui/control_map.rs
+msgid "Red button · long press"
 msgstr ""
 
 #: src/ui/control_map.rs

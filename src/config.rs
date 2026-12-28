@@ -9,12 +9,34 @@ use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
 
 use crate::backend::actions::Action;
+use crate::backend::gesture::Gesture;
 use crate::backend::keymap::{parse_combo, ButtonId, KeyMap, Model};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct ControlBinding {
     /// Acción al pulsar el botón.
     pub press: Action,
+    /// Unset in a profile means the global one.
+    pub long_press: Option<Action>,
+    pub double_press: Option<Action>,
+}
+
+impl ControlBinding {
+    fn new(press: Action) -> Self {
+        Self {
+            press,
+            long_press: None,
+            double_press: None,
+        }
+    }
+
+    fn get(&self, gesture: Gesture) -> Option<&Action> {
+        match gesture {
+            Gesture::Press => Some(&self.press),
+            Gesture::LongPress => self.long_press.as_ref(),
+            Gesture::DoublePress => self.double_press.as_ref(),
+        }
+    }
 }
 
 /// Cómo se aplica el volumen al girar la rueda.
@@ -79,56 +101,22 @@ pub struct Profile {
 }
 
 fn pop_default() -> ControlBinding {
-    ControlBinding {
-        press: Action::PlayPause,
-    }
+    ControlBinding::new(Action::PlayPause)
 }
 
 impl Default for Config {
     fn default() -> Self {
         let mut buttons = HashMap::new();
-        buttons.insert(
-            ButtonId::TopLeft,
-            ControlBinding {
-                press: Action::Undo,
-            },
-        );
-        buttons.insert(
-            ButtonId::TopCenter,
-            ControlBinding {
-                press: Action::PlayPause,
-            },
-        );
-        buttons.insert(
-            ButtonId::TopRight,
-            ControlBinding {
-                press: Action::Redo,
-            },
-        );
-        buttons.insert(
-            ButtonId::SideLeftUpper,
-            ControlBinding {
-                press: Action::Copy,
-            },
-        );
-        buttons.insert(
-            ButtonId::SideLeftLower,
-            ControlBinding {
-                press: Action::Paste,
-            },
-        );
+        buttons.insert(ButtonId::TopLeft, ControlBinding::new(Action::Undo));
+        buttons.insert(ButtonId::TopCenter, ControlBinding::new(Action::PlayPause));
+        buttons.insert(ButtonId::TopRight, ControlBinding::new(Action::Redo));
+        buttons.insert(ButtonId::SideLeftUpper, ControlBinding::new(Action::Copy));
+        buttons.insert(ButtonId::SideLeftLower, ControlBinding::new(Action::Paste));
         buttons.insert(
             ButtonId::SideRightUpper,
-            ControlBinding {
-                press: Action::Screenshot,
-            },
+            ControlBinding::new(Action::Screenshot),
         );
-        buttons.insert(
-            ButtonId::SideRightLower,
-            ControlBinding {
-                press: Action::Lock,
-            },
-        );
+        buttons.insert(ButtonId::SideRightLower, ControlBinding::new(Action::Lock));
         buttons.insert(ButtonId::Pop, pop_default());
         Self {
             model: Model::default(),
@@ -164,28 +152,28 @@ impl Config {
     }
 
     /// Acción efectiva de un botón: la del perfil activo si la tiene, si no la global.
-    pub fn press_for(&self, id: ButtonId) -> Action {
+    pub fn action_for(&self, id: ButtonId, gesture: Gesture) -> Action {
         self.current_profile()
             .and_then(|profile| profile.buttons.get(&id))
-            .map(|binding| binding.press.clone())
-            .unwrap_or_else(|| {
-                self.buttons
-                    .get(&id)
-                    .map(|binding| binding.press.clone())
-                    .unwrap_or(Action::None)
-            })
+            .and_then(|binding| binding.get(gesture))
+            .or_else(|| self.buttons.get(&id)?.get(gesture))
+            .cloned()
+            .unwrap_or(Action::None)
     }
 
     /// Guarda la acción de un botón en el perfil activo, creándolo si hace falta.
-    pub fn set_press(&mut self, id: ButtonId, action: Action) {
-        match self.current_profile_key().cloned() {
-            Some(key) => {
-                let profile = self.profiles.entry(key).or_default();
-                profile.buttons.insert(id, ControlBinding { press: action });
-            }
-            None => {
-                self.buttons.insert(id, ControlBinding { press: action });
-            }
+    pub fn set_action(&mut self, id: ButtonId, gesture: Gesture, action: Action) {
+        // A new binding needs a press action: keep the one in effect.
+        let new = ControlBinding::new(self.action_for(id, Gesture::Press));
+        let buttons = match self.current_profile_key().cloned() {
+            Some(key) => &mut self.profiles.entry(key).or_default().buttons,
+            None => &mut self.buttons,
+        };
+        let binding = buttons.entry(id).or_insert(new);
+        match gesture {
+            Gesture::Press => binding.press = action,
+            Gesture::LongPress => binding.long_press = Some(action),
+            Gesture::DoublePress => binding.double_press = Some(action),
         }
     }
 
@@ -360,13 +348,22 @@ mod tests {
     fn profile_overrides_and_falls_back() {
         let mut cfg = Config::default();
         cfg.profiles.insert("firefox".into(), Profile::default());
-        assert_eq!(cfg.press_for(ButtonId::TopLeft), Action::Undo);
+        assert_eq!(
+            cfg.action_for(ButtonId::TopLeft, Gesture::Press),
+            Action::Undo
+        );
 
         assert!(cfg.set_active_app(Some("firefox".into())));
-        assert_eq!(cfg.press_for(ButtonId::TopLeft), Action::Undo);
+        assert_eq!(
+            cfg.action_for(ButtonId::TopLeft, Gesture::Press),
+            Action::Undo
+        );
 
-        cfg.set_press(ButtonId::TopLeft, Action::Redo);
-        assert_eq!(cfg.press_for(ButtonId::TopLeft), Action::Redo);
+        cfg.set_action(ButtonId::TopLeft, Gesture::Press, Action::Redo);
+        assert_eq!(
+            cfg.action_for(ButtonId::TopLeft, Gesture::Press),
+            Action::Redo
+        );
         assert_eq!(
             cfg.buttons.get(&ButtonId::TopLeft).map(|b| b.press.clone()),
             Some(Action::Undo),
@@ -374,7 +371,32 @@ mod tests {
         );
 
         assert!(cfg.set_active_app(None));
-        assert_eq!(cfg.press_for(ButtonId::TopLeft), Action::Undo);
+        assert_eq!(
+            cfg.action_for(ButtonId::TopLeft, Gesture::Press),
+            Action::Undo
+        );
+    }
+
+    #[test]
+    fn long_and_double_press_fall_back_and_roundtrip() {
+        // Files saved before these gestures existed only have `press`.
+        let mut cfg: Config = toml::from_str("[buttons.Pop]\npress = \"undo\"").unwrap();
+        let pop = ButtonId::Pop;
+        assert_eq!(cfg.action_for(pop, Gesture::LongPress), Action::None);
+
+        cfg.set_action(pop, Gesture::LongPress, Action::Super);
+        cfg.set_action(pop, Gesture::Press, Action::Copy);
+        assert_eq!(cfg.action_for(pop, Gesture::LongPress), Action::Super);
+
+        cfg.profiles.insert("firefox".into(), Profile::default());
+        cfg.set_active_app(Some("firefox".into()));
+        cfg.set_action(pop, Gesture::DoublePress, Action::Redo);
+        let mut cfg: Config = toml::from_str(&toml::to_string_pretty(&cfg).unwrap()).unwrap();
+        assert_eq!(cfg.action_for(pop, Gesture::DoublePress), Action::None);
+        cfg.set_active_app(Some("firefox".into()));
+        assert_eq!(cfg.action_for(pop, Gesture::Press), Action::Copy);
+        assert_eq!(cfg.action_for(pop, Gesture::LongPress), Action::Super);
+        assert_eq!(cfg.action_for(pop, Gesture::DoublePress), Action::Redo);
     }
 
     #[test]
@@ -382,7 +404,10 @@ mod tests {
         let mut cfg = Config::default();
         assert!(!cfg.set_active_app(Some("not-a-profile".into())));
         assert_eq!(cfg.current_profile_key(), None);
-        assert_eq!(cfg.press_for(ButtonId::TopLeft), Action::Undo);
+        assert_eq!(
+            cfg.action_for(ButtonId::TopLeft, Gesture::Press),
+            Action::Undo
+        );
     }
 
     #[test]
@@ -394,7 +419,7 @@ mod tests {
         cfg.pinned_profile = Some("b".into());
         assert_eq!(cfg.current_profile_key().map(String::as_str), Some("b"));
 
-        cfg.set_press(ButtonId::TopCenter, Action::Mute);
+        cfg.set_action(ButtonId::TopCenter, Gesture::Press, Action::Mute);
         assert_eq!(
             cfg.profiles
                 .get("b")

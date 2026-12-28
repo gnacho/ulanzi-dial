@@ -7,6 +7,7 @@ pub mod general_page;
 pub mod hud;
 
 use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 use std::rc::Rc;
 
 use adw::prelude::*;
@@ -16,7 +17,8 @@ use libadwaita as adw;
 use crate::backend::actions::{Action, ActionExecutor};
 use crate::backend::decoder::DialEvent;
 use crate::backend::device::{self, BackendMsg, ReaderConfig};
-use crate::backend::keymap::Model;
+use crate::backend::gesture::{Gesture, PressTracker, Step};
+use crate::backend::keymap::{ButtonId, Model};
 use crate::config::{Config, VolumeMode};
 use crate::i18n::{gettext, gettext_f};
 use control_map::Highlight;
@@ -29,6 +31,7 @@ struct Shared {
     executor_toasted: Cell<bool>,
     /// Valor sintético 0-100 para el HUD (volumen/brillo/zoom).
     hud_value: Cell<i32>,
+    presses: RefCell<HashMap<ButtonId, PressTracker>>,
     overlay: adw::ToastOverlay,
     banner: adw::Banner,
 }
@@ -217,6 +220,7 @@ pub fn activate(app: &adw::Application, background: bool) {
         executor: RefCell::new(None),
         executor_toasted: Cell::new(false),
         hud_value: Cell::new(45),
+        presses: RefCell::new(HashMap::new()),
         overlay: overlay.clone(),
         banner: banner.clone(),
     });
@@ -292,6 +296,9 @@ pub fn activate(app: &adw::Application, background: bool) {
                         shared.toast(gettext_f("{name} connected", &[("name", &name)]));
                     }
                     BackendMsg::Disconnected => {
+                        for press in shared.presses.borrow_mut().values_mut() {
+                            press.cancel();
+                        }
                         shared.banner.set_revealed(true);
                         device.borrow_mut().set_disconnected();
                         shared.toast(gettext("Dial disconnected"));
@@ -376,11 +383,44 @@ fn handle_event(
             device.borrow().map.highlight(Highlight::DialPress);
         }
         DialEvent::ButtonPress(id) => {
-            let action = cfg.press_for(id);
+            let assigned = |gesture| cfg.action_for(id, gesture) != Action::None;
+            let (long, double) = (assigned(Gesture::LongPress), assigned(Gesture::DoublePress));
             drop(cfg);
-            shared.with_executor(|exec| exec.press(&action));
             device.borrow().map.highlight(Highlight::Button(id));
+            let step = shared
+                .presses
+                .borrow_mut()
+                .entry(id)
+                .or_default()
+                .press(long, double);
+            follow_press(shared, id, step);
         }
-        DialEvent::ButtonRelease(_) => {}
+        DialEvent::ButtonRelease(id) => {
+            drop(cfg);
+            let step = shared.presses.borrow_mut().entry(id).or_default().release();
+            follow_press(shared, id, step);
+        }
+    }
+}
+
+fn follow_press(shared: &Rc<Shared>, id: ButtonId, step: Step) {
+    match step {
+        Step::Nothing => {}
+        Step::Fire(gesture) => {
+            let action = shared.config.borrow().action_for(id, gesture);
+            shared.with_executor(|exec| exec.press(&action));
+        }
+        Step::Wait(time, serial) => {
+            let shared = shared.clone();
+            gtk::glib::timeout_add_local_once(time, move || {
+                let step = shared
+                    .presses
+                    .borrow_mut()
+                    .entry(id)
+                    .or_default()
+                    .timeout(serial);
+                follow_press(&shared, id, step);
+            });
+        }
     }
 }

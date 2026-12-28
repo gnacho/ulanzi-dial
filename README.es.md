@@ -121,6 +121,9 @@ La pestaña Dispositivo cambia según el modelo conectado. El D100N emite los
 mismos códigos de rueda y `KEY_LEFTMETA` en su botón rojo, por Bluetooth y por
 USB. Su regla udev es `udev/70-dial-mini.rules`.
 
+El botón rojo admite tres acciones: pulsación, doble pulsación y pulsación
+larga. La pulsación solo se retrasa si alguna de las otras dos está asignada.
+
 Con el dial emparejado puedes comprobar el mapa en tu unidad:
 
 ```bash

@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: ulanzi-dial\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 14:55+0400\n"
+"POT-Creation-Date: 2026-12-28 14:59+0400\n"
 "PO-Revision-Date: 2026-12-28 14:18+0400\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -218,6 +218,18 @@ msgstr "Se ejecuta con tu shell al pulsar el control."
 #: src/ui/control_map.rs
 msgid "notify-send \"Hello from the dial\""
 msgstr "notify-send \"Hola desde el dial\""
+
+#: src/ui/control_map.rs
+msgid "Red button · press"
+msgstr "Botón rojo · pulsar"
+
+#: src/ui/control_map.rs
+msgid "Red button · double press"
+msgstr "Botón rojo · doble pulsación"
+
+#: src/ui/control_map.rs
+msgid "Red button · long press"
+msgstr "Botón rojo · pulsación larga"
 
 #: src/ui/control_map.rs
 msgid "No shortcut"

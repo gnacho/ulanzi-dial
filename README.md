@@ -124,6 +124,9 @@ The Device tab switches to the connected model. The D100N emits the same wheel
 codes and `KEY_LEFTMETA` for its red button, over Bluetooth and over USB. Its
 udev rule is `udev/70-dial-mini.rules`.
 
+The red button takes three actions: press, double press and long press. A press
+is only delayed when one of the other two is assigned.
+
 With the dial paired you can check the map on your unit:
 
 ```bash

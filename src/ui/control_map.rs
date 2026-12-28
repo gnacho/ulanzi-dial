@@ -16,6 +16,7 @@ use libadwaita as adw;
 use libadwaita::prelude::*;
 
 use crate::backend::actions::{self, Action};
+use crate::backend::gesture::Gesture;
 use crate::backend::keymap::{ButtonId, Model};
 use crate::config::Config;
 use crate::i18n::{gettext, gettext_noop};
@@ -112,7 +113,7 @@ static D100N: Layout = Layout {
     origin: (330.0, 100.0),
     size: (300.0, 300.0),
     controls: &[
-        control(Highlight::Button(ButtonId::Pop), (0.18, 0.82), (6.0, 312.0)),
+        control(Highlight::Button(ButtonId::Pop), (0.18, 0.82), (6.0, 247.0)),
         control(Highlight::DialRotate, (0.75, 0.33), (664.0, 165.0)),
         control(Highlight::DialPress, (0.50, 0.50), (664.0, 312.0)),
     ],
@@ -140,14 +141,16 @@ struct Link {
     target: Highlight,
 }
 
+type ChordWidgets = HashMap<(ButtonId, Gesture), (gtk::Button, gtk::Label)>;
+
 pub struct ControlMap {
     pub widget: gtk::Fixed,
     cards: Rc<RefCell<HashMap<Highlight, gtk::Box>>>,
     transient: Rc<RefCell<Option<Highlight>>>,
     overlay: gtk::DrawingArea,
     config: Rc<RefCell<Config>>,
-    dropdowns: Rc<RefCell<HashMap<ButtonId, gtk::DropDown>>>,
-    chord_ui: Rc<RefCell<HashMap<ButtonId, (gtk::Button, gtk::Label)>>>,
+    dropdowns: Rc<RefCell<HashMap<(ButtonId, Gesture), gtk::DropDown>>>,
+    chord_ui: Rc<RefCell<ChordWidgets>>,
     /// Activa durante refresh(): los desplegables repintan sin persistir.
     updating: Rc<Cell<bool>>,
 }
@@ -318,21 +321,39 @@ fn icon_factory(
     factory
 }
 
-fn control_card(name: &str, content: &impl IsA<gtk::Widget>) -> gtk::Box {
+/// One titled row per action of the control.
+fn control_card(sections: &[(String, gtk::Widget)]) -> gtk::Box {
     let card = gtk::Box::new(gtk::Orientation::Vertical, 2);
     card.add_css_class("ctl-card");
     card.set_size_request(CARD_W, -1);
     card.set_halign(gtk::Align::Fill);
 
-    let title = gtk::Label::new(Some(name));
-    title.add_css_class("ctl-name");
-    title.set_xalign(0.0);
-    title.set_ellipsize(gtk::pango::EllipsizeMode::End);
-    title.set_max_width_chars(1);
-    card.append(&title);
-    card.append(content);
+    for (index, (name, content)) in sections.iter().enumerate() {
+        let title = gtk::Label::new(Some(name));
+        title.add_css_class("ctl-name");
+        title.set_xalign(0.0);
+        title.set_ellipsize(gtk::pango::EllipsizeMode::End);
+        title.set_max_width_chars(1);
+        if index > 0 {
+            title.set_margin_top(6);
+        }
+        card.append(&title);
+        card.append(content);
+    }
 
     card
+}
+
+/// Gestures offered for a button, each with the title of its action.
+fn gestures(id: ButtonId) -> Vec<(Gesture, String)> {
+    match id {
+        ButtonId::Pop => vec![
+            (Gesture::Press, gettext("Red button · press")),
+            (Gesture::DoublePress, gettext("Red button · double press")),
+            (Gesture::LongPress, gettext("Red button · long press")),
+        ],
+        _ => vec![(Gesture::Press, id.label())],
+    }
 }
 
 impl ControlMap {
@@ -357,31 +378,33 @@ impl ControlMap {
         let selected: Rc<RefCell<Option<Highlight>>> = Rc::new(RefCell::new(None));
         let transient: Rc<RefCell<Option<Highlight>>> = Rc::new(RefCell::new(None));
         let links: Rc<RefCell<Vec<Link>>> = Rc::new(RefCell::new(Vec::new()));
-        let dropdowns: Rc<RefCell<HashMap<ButtonId, gtk::DropDown>>> =
+        let dropdowns: Rc<RefCell<HashMap<(ButtonId, Gesture), gtk::DropDown>>> =
             Rc::new(RefCell::new(HashMap::new()));
-        let chord_ui: Rc<RefCell<HashMap<ButtonId, (gtk::Button, gtk::Label)>>> =
-            Rc::new(RefCell::new(HashMap::new()));
+        let chord_ui: Rc<RefCell<ChordWidgets>> = Rc::new(RefCell::new(HashMap::new()));
 
         let updating: Rc<Cell<bool>> = Rc::new(Cell::new(false));
-        let mk_binding = |cfg: &Rc<RefCell<Config>>, id: ButtonId, toast: Rc<dyn Fn(String)>| {
+        let mk_binding = |cfg: &Rc<RefCell<Config>>,
+                          id: ButtonId,
+                          gesture: Gesture,
+                          label: String,
+                          toast: Rc<dyn Fn(String)>| {
             let cfg = cfg.clone();
-            let label = id.label();
             move |action: Action| {
                 {
                     let mut c = cfg.borrow_mut();
-                    c.set_press(id, action.clone());
+                    c.set_action(id, gesture, action.clone());
                     c.save();
                 }
                 toast(format!("{label} → {}", action.label()));
             }
         };
 
-        // Tarjeta de un botón: solo tiene acción de pulsar. El desplegable
+        // Fila de una acción de un botón. El desplegable
         // lleva las acciones habituales y, al lado, un botón con el atajo de
         // teclado actual (o "Atajo…" si la acción no es un atajo).
-        let button_card = |id: ButtonId| -> gtk::Box {
-            let press_cur = config.borrow().press_for(id);
-            let on_change = Rc::new(mk_binding(&config, id, on_toast.clone()));
+        let action_row = |id: ButtonId, gesture: Gesture, label: String| -> gtk::Box {
+            let press_cur = config.borrow().action_for(id, gesture);
+            let on_change = Rc::new(mk_binding(&config, id, gesture, label, on_toast.clone()));
 
             let chord_text = match press_cur.shortcut() {
                 Some(combo) => chord_display(&combo),
@@ -453,10 +476,12 @@ impl ControlMap {
             if matches!(press_cur, Action::Chord(_)) {
                 press_dd.set_selected(gtk::INVALID_LIST_POSITION);
             }
-            dropdowns.borrow_mut().insert(id, press_dd.clone());
+            dropdowns
+                .borrow_mut()
+                .insert((id, gesture), press_dd.clone());
             chord_ui
                 .borrow_mut()
-                .insert(id, (chord_button.clone(), chord_label.clone()));
+                .insert((id, gesture), (chord_button.clone(), chord_label.clone()));
 
             {
                 let on_change = on_change.clone();
@@ -488,14 +513,21 @@ impl ControlMap {
             let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
             row.append(&press_dd);
             row.append(&chord_button);
-            control_card(&id.label(), &row)
+            row
         };
 
         for control in layout.controls {
             let Highlight::Button(id) = control.target else {
                 continue;
             };
-            let card = button_card(id);
+            let sections: Vec<(String, gtk::Widget)> = gestures(id)
+                .into_iter()
+                .map(|(gesture, title)| {
+                    let row = action_row(id, gesture, title.clone());
+                    (title, row.upcast())
+                })
+                .collect();
+            let card = control_card(&sections);
             cards.borrow_mut().insert(Highlight::Button(id), card);
         }
 
@@ -544,7 +576,7 @@ impl ControlMap {
                 }
                 toast(format!("{} → {}", name, action.label()));
             });
-            let card = control_card(&card_name, &dd);
+            let card = control_card(&[(card_name, dd.upcast())]);
             cards.borrow_mut().insert(*hl, card);
         }
 
@@ -697,13 +729,13 @@ impl ControlMap {
         // bandera activa repintan sin escribir config ni toasts.
         self.updating.set(true);
         let cfg = self.config.borrow();
-        for (id, dd) in self.dropdowns.borrow().iter() {
-            let action = cfg.press_for(*id);
+        for (key, dd) in self.dropdowns.borrow().iter() {
+            let action = cfg.action_for(key.0, key.1);
             dd.set_selected(actions::index_of(actions::press_options(), &action));
             if matches!(action, Action::Chord(_)) {
                 dd.set_selected(gtk::INVALID_LIST_POSITION);
             }
-            if let Some((button, label)) = self.chord_ui.borrow().get(id) {
+            if let Some((button, label)) = self.chord_ui.borrow().get(key) {
                 match action.shortcut() {
                     Some(combo) => {
                         label.set_label(&chord_display(&combo));
