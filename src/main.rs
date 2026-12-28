@@ -2,6 +2,7 @@
 
 mod backend;
 mod config;
+mod i18n;
 mod ui;
 
 use adw::prelude::*;
@@ -16,6 +17,8 @@ fn main() {
                 .unwrap_or_else(|_| "ulanzi_dial=info".into()),
         )
         .init();
+
+    i18n::init();
 
     let app = adw::Application::builder().application_id(APP_ID).build();
     app.connect_activate(ui::build_ui);

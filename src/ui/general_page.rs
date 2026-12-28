@@ -8,6 +8,7 @@ use gtk4 as gtk;
 use libadwaita as adw;
 
 use crate::config::Config;
+use crate::i18n::{gettext, gettext_f};
 
 /// Filas del selector de perfil y cuál queda marcada.
 ///
@@ -49,17 +50,17 @@ pub fn build(
 
     // ---------- Ruleta ----------
     let grp_dial = adw::PreferencesGroup::new();
-    grp_dial.set_title("Ruleta");
+    grp_dial.set_title(&gettext("Wheel"));
 
     let sens = adw::SpinRow::new(
         Some(&gtk::Adjustment::new(5.0, 1.0, 10.0, 1.0, 0.0, 0.0)),
         1.0,
         0,
     );
-    sens.set_title("Sensibilidad");
-    sens.set_subtitle(
-        "Solo se aplica a desplazamiento y zoom. El volumen y el brillo van de una en una",
-    );
+    sens.set_title(&gettext("Sensitivity"));
+    sens.set_subtitle(&gettext(
+        "Only applies to scroll and zoom. Volume and brightness move one step at a time",
+    ));
     sens.set_value(config.borrow().sensitivity as f64);
     {
         let config = config.clone();
@@ -72,8 +73,8 @@ pub fn build(
     grp_dial.add(&sens);
 
     let invert = adw::SwitchRow::new();
-    invert.set_title("Invertir dirección");
-    invert.set_subtitle("Girar a la izquierda aumenta en lugar de reducir");
+    invert.set_title(&gettext("Invert direction"));
+    invert.set_subtitle(&gettext("Turning left increases instead of decreasing"));
     invert.set_active(config.borrow().invert);
     {
         let config = config.clone();
@@ -89,11 +90,11 @@ pub fn build(
 
     // ---------- Comportamiento ----------
     let grp_beh = adw::PreferencesGroup::new();
-    grp_beh.set_title("Comportamiento");
+    grp_beh.set_title(&gettext("Behavior"));
 
     let hud = adw::SwitchRow::new();
-    hud.set_title("Mostrar HUD al girar");
-    hud.set_subtitle("Solo sale con el zoom y con el volumen en modo mezclador: el resto ya lo muestra el escritorio con su propio indicador");
+    hud.set_title(&gettext("Show HUD when turning"));
+    hud.set_subtitle(&gettext("Only appears for zoom and for volume in mixer mode: the desktop already shows its own indicator for the rest"));
     hud.set_active(config.borrow().show_hud);
     {
         let config = config.clone();
@@ -106,8 +107,10 @@ pub fn build(
     grp_beh.add(&hud);
 
     let grab = adw::SwitchRow::new();
-    grab.set_title("Captura exclusiva del dial");
-    grab.set_subtitle("Las teclas multimedia del D100H no llegan a otras aplicaciones");
+    grab.set_title(&gettext("Exclusive dial capture"));
+    grab.set_subtitle(&gettext(
+        "The D100H's media keys don't reach other applications",
+    ));
     grab.set_active(config.borrow().exclusive_grab);
     {
         let config = config.clone();
@@ -116,14 +119,14 @@ pub fn build(
             let mut c = config.borrow_mut();
             c.exclusive_grab = row.is_active();
             c.save();
-            toast("Se aplica al próximo reconectar del dial".into());
+            toast(gettext("Takes effect the next time the dial reconnects"));
         });
     }
     grp_beh.add(&grab);
 
     let autostart = adw::SwitchRow::new();
-    autostart.set_title("Arrancar al iniciar sesión");
-    autostart.set_subtitle("El servicio se inicia con tu sesión de escritorio");
+    autostart.set_title(&gettext("Start at login"));
+    autostart.set_subtitle(&gettext("The service starts with your desktop session"));
     autostart.set_active(config.borrow().autostart);
     {
         let config = config.clone();
@@ -139,15 +142,12 @@ pub fn build(
 
     // ---------- Perfil ----------
     let grp_profile = adw::PreferencesGroup::new();
-    grp_profile.set_title("Perfil");
+    grp_profile.set_title(&gettext("Profile"));
     let profile_row = adw::ComboRow::new();
-    profile_row.set_title("Aplicación");
-    profile_row.set_subtitle(
-        "Global usa las asignaciones de la pestaña Dispositivo. Con una aplicación elegida, \
-         los cambios se guardan solo en su perfil.",
-    );
+    profile_row.set_title(&gettext("Application"));
+    profile_row.set_subtitle(&gettext("Global uses the bindings from the Device tab. With an application selected, changes are saved only to its profile."));
 
-    let model = gtk::StringList::new(&["Global"]);
+    let model = gtk::StringList::new(&[&gettext("Global")]);
     profile_row.set_model(Some(&model));
 
     // Los perfiles nacen solos: editar un botón con una aplicación delante crea
@@ -207,8 +207,8 @@ pub fn build(
             drop(c);
             refresh();
             match key {
-                Some(name) => toast(format!("Perfil fijado: {name}")),
-                None => toast("Perfil global".to_string()),
+                Some(name) => toast(gettext_f("Pinned profile: {name}", &[("name", &name)])),
+                None => toast(gettext("Global profile")),
             }
         });
     }

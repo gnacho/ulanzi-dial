@@ -1,0 +1,383 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the ulanzi-dial package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: ulanzi-dial\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-28 14:30+0400\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: src/backend/actions.rs
+msgid "None"
+msgstr ""
+
+#: src/backend/actions.rs
+msgid "Volume"
+msgstr ""
+
+#: src/backend/actions.rs
+msgid "Scroll"
+msgstr ""
+
+#: src/backend/actions.rs
+msgid "Horizontal"
+msgstr ""
+
+#: src/backend/actions.rs
+msgid "Brightness"
+msgstr ""
+
+#: src/backend/actions.rs
+msgid "Zoom"
+msgstr ""
+
+#: src/backend/actions.rs
+msgid "Change track"
+msgstr ""
+
+#: src/backend/actions.rs
+msgid "Mute"
+msgstr ""
+
+#: src/backend/actions.rs
+msgid "Play / Pause"
+msgstr ""
+
+#: src/backend/actions.rs
+msgid "Undo"
+msgstr ""
+
+#: src/backend/actions.rs
+msgid "Redo"
+msgstr ""
+
+#: src/backend/actions.rs
+msgid "Copy"
+msgstr ""
+
+#: src/backend/actions.rs
+msgid "Paste"
+msgstr ""
+
+#: src/backend/actions.rs
+msgid "Screenshot"
+msgstr ""
+
+#: src/backend/actions.rs
+msgid "Lock"
+msgstr ""
+
+#: src/backend/actions.rs
+msgid "Run: {command}"
+msgstr ""
+
+#: src/backend/actions.rs
+msgid "Shortcut: {shortcut}"
+msgstr ""
+
+#: src/backend/actions.rs
+msgid "Run command…"
+msgstr ""
+
+#: src/backend/keymap.rs
+msgid "Top left"
+msgstr ""
+
+#: src/backend/keymap.rs
+msgid "Top center"
+msgstr ""
+
+#: src/backend/keymap.rs
+msgid "Top right"
+msgstr ""
+
+#: src/backend/keymap.rs
+msgid "Left side · upper"
+msgstr ""
+
+#: src/backend/keymap.rs
+msgid "Left side · lower"
+msgstr ""
+
+#: src/backend/keymap.rs
+msgid "Right side · upper"
+msgstr ""
+
+#: src/backend/keymap.rs
+msgid "Right side · lower"
+msgstr ""
+
+#: src/ui/chord_dialog.rs
+msgid "New tab"
+msgstr ""
+
+#: src/ui/chord_dialog.rs
+msgid "New window"
+msgstr ""
+
+#: src/ui/chord_dialog.rs
+msgid "Close tab"
+msgstr ""
+
+#: src/ui/chord_dialog.rs
+msgid "Reopen closed tab"
+msgstr ""
+
+#: src/ui/chord_dialog.rs
+msgid "Next tab"
+msgstr ""
+
+#: src/ui/chord_dialog.rs
+msgid "Previous tab"
+msgstr ""
+
+#: src/ui/chord_dialog.rs
+msgid "Fullscreen"
+msgstr ""
+
+#: src/ui/chord_dialog.rs
+msgid "Maximize window"
+msgstr ""
+
+#: src/ui/chord_dialog.rs
+msgid "Restore window"
+msgstr ""
+
+#: src/ui/chord_dialog.rs
+msgid "Hide window"
+msgstr ""
+
+#: src/ui/chord_dialog.rs
+msgid "Take a screenshot"
+msgstr ""
+
+#: src/ui/chord_dialog.rs
+msgid "Take a screenshot of a window"
+msgstr ""
+
+#: src/ui/chord_dialog.rs
+msgid "Keyboard shortcut"
+msgstr ""
+
+#: src/ui/chord_dialog.rs
+msgid "Press the key combination you want to send."
+msgstr ""
+
+#: src/ui/chord_dialog.rs
+msgid "Not assigned"
+msgstr ""
+
+#: src/ui/chord_dialog.rs
+msgid "Common GNOME shortcuts"
+msgstr ""
+
+#: src/ui/chord_dialog.rs src/ui/control_map.rs
+msgid "Cancel"
+msgstr ""
+
+#: src/ui/chord_dialog.rs src/ui/control_map.rs
+msgid "Save"
+msgstr ""
+
+#: src/ui/control_map.rs
+msgid "Play"
+msgstr ""
+
+#: src/ui/control_map.rs
+msgid "Muted"
+msgstr ""
+
+#: src/ui/control_map.rs
+msgid "Custom command"
+msgstr ""
+
+#: src/ui/control_map.rs
+msgid "Runs in your shell when you press the control."
+msgstr ""
+
+#: src/ui/control_map.rs
+msgid "notify-send \"Hello from the dial\""
+msgstr ""
+
+#: src/ui/control_map.rs
+msgid "No shortcut"
+msgstr ""
+
+#: src/ui/control_map.rs
+msgid "Record another keyboard shortcut"
+msgstr ""
+
+#: src/ui/control_map.rs
+msgid "This action does not run through a shortcut"
+msgstr ""
+
+#: src/ui/control_map.rs
+msgid "Press"
+msgstr ""
+
+#: src/ui/control_map.rs
+msgid "Wheel · turn"
+msgstr ""
+
+#: src/ui/control_map.rs
+msgid "Wheel · press"
+msgstr ""
+
+#: src/ui/control_map.rs
+msgid "Action"
+msgstr ""
+
+#: src/ui/device_page.rs
+msgid "Looking for the dial…"
+msgstr ""
+
+#: src/ui/device_page.rs
+msgid "Control layout"
+msgstr ""
+
+#: src/ui/device_page.rs
+msgid ""
+"Press is the button's action. The wheel always keeps its own: the firmware "
+"sends no turns while you hold a button. Changes are saved instantly."
+msgstr ""
+
+#: src/ui/device_page.rs
+msgid "Connected over Bluetooth · Battery {percent}%"
+msgstr ""
+
+#: src/ui/device_page.rs
+msgid "Connected over Bluetooth"
+msgstr ""
+
+#: src/ui/device_page.rs
+msgid "Disconnected"
+msgstr ""
+
+#: src/ui/general_page.rs
+msgid "Wheel"
+msgstr ""
+
+#: src/ui/general_page.rs
+msgid "Sensitivity"
+msgstr ""
+
+#: src/ui/general_page.rs
+msgid ""
+"Only applies to scroll and zoom. Volume and brightness move one step at a "
+"time"
+msgstr ""
+
+#: src/ui/general_page.rs
+msgid "Invert direction"
+msgstr ""
+
+#: src/ui/general_page.rs
+msgid "Turning left increases instead of decreasing"
+msgstr ""
+
+#: src/ui/general_page.rs
+msgid "Behavior"
+msgstr ""
+
+#: src/ui/general_page.rs
+msgid "Show HUD when turning"
+msgstr ""
+
+#: src/ui/general_page.rs
+msgid ""
+"Only appears for zoom and for volume in mixer mode: the desktop already "
+"shows its own indicator for the rest"
+msgstr ""
+
+#: src/ui/general_page.rs
+msgid "Exclusive dial capture"
+msgstr ""
+
+#: src/ui/general_page.rs
+msgid "The D100H's media keys don't reach other applications"
+msgstr ""
+
+#: src/ui/general_page.rs
+msgid "Takes effect the next time the dial reconnects"
+msgstr ""
+
+#: src/ui/general_page.rs
+msgid "Start at login"
+msgstr ""
+
+#: src/ui/general_page.rs
+msgid "The service starts with your desktop session"
+msgstr ""
+
+#: src/ui/general_page.rs
+msgid "Profile"
+msgstr ""
+
+#: src/ui/general_page.rs
+msgid "Application"
+msgstr ""
+
+#: src/ui/general_page.rs
+msgid ""
+"Global uses the bindings from the Device tab. With an application selected, "
+"changes are saved only to its profile."
+msgstr ""
+
+#: src/ui/general_page.rs
+msgid "Global"
+msgstr ""
+
+#: src/ui/general_page.rs
+msgid "Pinned profile: {name}"
+msgstr ""
+
+#: src/ui/general_page.rs src/ui/mod.rs
+msgid "Global profile"
+msgstr ""
+
+#: src/ui/mod.rs
+msgid ""
+"Could not create the virtual device (check the permissions of /dev/uinput)"
+msgstr ""
+
+#: src/ui/mod.rs
+msgid "About"
+msgstr ""
+
+#: src/ui/mod.rs
+msgid "About Ulanzi Dial"
+msgstr ""
+
+#: src/ui/mod.rs
+msgid "Dial disconnected. Turn on the D100H and hold down the pairing button."
+msgstr ""
+
+#: src/ui/mod.rs
+msgid "Device"
+msgstr ""
+
+#: src/ui/mod.rs
+msgid "Profile: {name}"
+msgstr ""
+
+#: src/ui/mod.rs
+msgid "General"
+msgstr ""
+
+#: src/ui/mod.rs
+msgid "{name} connected"
+msgstr ""
+
+#: src/ui/mod.rs
+msgid "Dial disconnected"
+msgstr ""
