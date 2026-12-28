@@ -25,6 +25,19 @@ GTK4 + libadwaita (Rust) configurator for the **Ulanzi Dial D100H** and
   what "Start at login" does.
 - Config at `~/.config/ulanzi-dial/config.toml` (readable TOML, no GSettings).
 
+## Install on Debian and Ubuntu
+
+Download the `.deb` from the
+[releases page](https://github.com/gnacho/ulanzi-dial/releases) and install it
+(Debian 13, Ubuntu 24.04 or newer, amd64):
+
+```bash
+sudo apt install ./ulanzi-dial_*_amd64.deb
+```
+
+It includes the menu entry, the translations, the udev rules and the GNOME
+extension for per-application profiles, which you still have to enable.
+
 ## Build and run
 
 System dependencies:
@@ -226,6 +239,12 @@ translations live in `po/`.
 - After changing strings in the code: `po/update.sh`.
 - To try a language: `LANGUAGE=es cargo run`.
 
+## Releasing
+
+Set `version` in `Cargo.toml` and push a matching tag, e.g. `v0.1.0`: CI builds
+the `.deb`, installs it on Ubuntu 24.04 and Debian 13, and publishes the
+release. `packaging/build-deb.sh` builds the same package locally into `dist/`.
+
 ## Layout
 
 ```
@@ -250,6 +269,7 @@ po/                  translations (gettext)
 assets/              D100H front photo
 gnome-extension/     extension publishing the focused window
 udev/                udev rule for input permissions
+packaging/           .deb package
 ```
 
 ## Known limitations / roadmap

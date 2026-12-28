@@ -1,0 +1,8 @@
+#!/bin/sh
+set -e
+
+# Apply the udev rules to a dial that is already connected.
+if [ "$1" = configure ] && [ -d /run/udev ]; then
+    udevadm control --reload || true
+    udevadm trigger --action=change --subsystem-match=input --subsystem-match=misc || true
+fi

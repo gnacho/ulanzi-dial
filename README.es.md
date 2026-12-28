@@ -24,6 +24,19 @@ Configurador GTK4 + libadwaita (Rust) para el **Ulanzi Dial D100H** y el
   es lo que hace "Arrancar al iniciar sesión".
 - Config en `~/.config/ulanzi-dial/config.toml` (TOML legible, sin GSettings).
 
+## Instalar en Debian y Ubuntu
+
+Descarga el `.deb` de la
+[página de versiones](https://github.com/gnacho/ulanzi-dial/releases) e
+instálalo (Debian 13, Ubuntu 24.04 o posterior, amd64):
+
+```bash
+sudo apt install ./ulanzi-dial_*_amd64.deb
+```
+
+Incluye la entrada de menú, las traducciones, las reglas udev y la extensión de
+GNOME para los perfiles por aplicación, que hay que activar aparte.
+
 ## Compilar y ejecutar
 
 Dependencias de sistema:
@@ -204,6 +217,12 @@ traducciones están en `po/`.
 - Tras cambiar textos en el código: `po/update.sh`.
 - Para probar un idioma: `LANGUAGE=es cargo run`.
 
+## Publicar una versión
+
+Cambia `version` en `Cargo.toml` y sube una etiqueta igual, p. ej. `v0.1.0`: la
+CI compila el `.deb`, lo instala en Ubuntu 24.04 y Debian 13 y publica la
+versión. `packaging/build-deb.sh` genera el mismo paquete en local, en `dist/`.
+
 ## Estructura
 
 ```
@@ -228,6 +247,7 @@ po/                  traducciones (gettext)
 assets/              foto frontal del D100H
 gnome-extension/     extensión que publica la ventana activa
 udev/                regla udev para permisos de input
+packaging/           paquete .deb
 ```
 
 ## Limitaciones conocidas / hoja de ruta
