@@ -203,7 +203,11 @@ fn dropdown(
     dd.add_css_class("flat");
     dd.set_size_request(150, -1);
     dd.set_hexpand(true);
-    dd.set_factory(Some(&icon_factory(options)));
+    dd.set_factory(Some(&icon_factory(options, gtk::pango::EllipsizeMode::End)));
+    dd.set_list_factory(Some(&icon_factory(
+        options,
+        gtk::pango::EllipsizeMode::None,
+    )));
     dd.connect_selected_notify(move |dd| {
         let idx = dd.selected() as usize;
         if let Some((action, _)) = options.get(idx) {
@@ -253,15 +257,15 @@ fn open_command_dialog(
 
 /// Fábrica de items del desplegable: icono simbólico más etiqueta.
 ///
-/// Se usa en `factory`, no en `list-factory`: cuando `list-factory` no está
-/// puesta, GTK pinta con `factory` tanto el botón cerrado como la lista abierta,
-/// que es justo lo que pide #4. La etiqueta recorta con puntos suspensivos
-/// porque la más larga ("Ejecutar comando…", 133 px con Cantarell 11) ya no
-/// cabía en los 150 px del botón ni antes de añadir el icono.
-fn icon_factory(options: &'static [(Action, &'static str)]) -> gtk::SignalListItemFactory {
+/// The closed button has a fixed width, so its label is cut with an ellipsis;
+/// the open list has room to show it whole.
+fn icon_factory(
+    options: &'static [(Action, &'static str)],
+    ellipsize: gtk::pango::EllipsizeMode,
+) -> gtk::SignalListItemFactory {
     let factory = gtk::SignalListItemFactory::new();
 
-    factory.connect_setup(|_, object| {
+    factory.connect_setup(move |_, object| {
         let Some(item) = object.downcast_ref::<gtk::ListItem>() else {
             return;
         };
@@ -272,7 +276,7 @@ fn icon_factory(options: &'static [(Action, &'static str)]) -> gtk::SignalListIt
         label.set_xalign(0.0);
         // El botón cerrado mide 150 px y la etiqueta más larga no cabe: sin esto
         // el desplegable se ensancha y descuadra la tarjeta de 290 px.
-        label.set_ellipsize(gtk::pango::EllipsizeMode::End);
+        label.set_ellipsize(ellipsize);
         row.append(&image);
         row.append(&label);
         item.set_child(Some(&row));
@@ -314,7 +318,7 @@ fn icon_factory(options: &'static [(Action, &'static str)]) -> gtk::SignalListIt
     factory
 }
 
-fn control_card(name: &str, rows: &[(&str, &gtk::Widget)]) -> gtk::Box {
+fn control_card(name: &str, content: &impl IsA<gtk::Widget>) -> gtk::Box {
     let card = gtk::Box::new(gtk::Orientation::Vertical, 2);
     card.add_css_class("ctl-card");
     card.set_size_request(CARD_W, -1);
@@ -326,16 +330,7 @@ fn control_card(name: &str, rows: &[(&str, &gtk::Widget)]) -> gtk::Box {
     title.set_ellipsize(gtk::pango::EllipsizeMode::End);
     title.set_max_width_chars(1);
     card.append(&title);
-
-    for (mode, widget) in rows {
-        let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-        let chip = gtk::Label::new(Some(mode));
-        chip.add_css_class("ctl-mode");
-        chip.set_valign(gtk::Align::Center);
-        row.append(&chip);
-        row.append(*widget);
-        card.append(&row);
-    }
+    card.append(content);
 
     card
 }
@@ -493,10 +488,7 @@ impl ControlMap {
             let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
             row.append(&press_dd);
             row.append(&chord_button);
-            control_card(
-                &id.label(),
-                &[(&gettext("Press"), row.upcast_ref::<gtk::Widget>())],
-            )
+            control_card(&id.label(), &row)
         };
 
         for control in layout.controls {
@@ -552,10 +544,7 @@ impl ControlMap {
                 }
                 toast(format!("{} → {}", name, action.label()));
             });
-            let card = control_card(
-                &card_name,
-                &[(&gettext("Action"), dd.upcast_ref::<gtk::Widget>())],
-            );
+            let card = control_card(&card_name, &dd);
             cards.borrow_mut().insert(*hl, card);
         }
 
