@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 600 600">
+  <defs>
+    <linearGradient id="body" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4a4c50"/><stop offset="1" stop-color="#2b2c2f"/></linearGradient>
+    <linearGradient id="key" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a5c61"/><stop offset="1" stop-color="#3f4145"/></linearGradient>
+    <linearGradient id="knob" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5f6166"/><stop offset="1" stop-color="#2f3033"/></linearGradient>
+    <linearGradient id="dimple" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1f2022"/><stop offset="1" stop-color="#6a6c71"/></linearGradient>
+  </defs>
+  <g fill="#3a3b3f" stroke="#6b6d72" stroke-width="3">
+    <rect x="28" y="206" width="40" height="122" rx="12"/>
+    <rect x="28" y="344" width="40" height="122" rx="12"/>
+    <rect x="532" y="206" width="40" height="122" rx="12"/>
+    <rect x="532" y="344" width="40" height="122" rx="12"/>
+  </g>
+  <rect x="46" y="24" width="508" height="552" rx="52" fill="url(#body)" stroke="#74767b" stroke-width="3"/>
+  <g fill="url(#key)" stroke="#232426" stroke-width="3">
+    <path d="M212 42H100a36 36 0 0 0-36 36v84h148z"/>
+    <path d="M220 42h160v120H220z"/>
+    <path d="M388 42h112a36 36 0 0 1 36 36v84H388z"/>
+  </g>
+  <rect x="268" y="60" width="64" height="10" rx="5" fill="#232426"/>
+  <circle cx="300" cy="370" r="180" fill="#1f2022"/>
+  <circle cx="300" cy="370" r="175" fill="none" stroke="#74767b" stroke-width="8" stroke-dasharray="4 5"/>
+  <circle cx="300" cy="370" r="168" fill="url(#knob)" stroke="#7d7f84" stroke-width="2"/>
+  <circle cx="226" cy="304" r="36" fill="url(#dimple)"/>
+</svg>

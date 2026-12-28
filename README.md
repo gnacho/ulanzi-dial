@@ -262,8 +262,9 @@ src/
     general_page.rs  General tab (wheel, behaviour, applications)
     chord_dialog.rs  keyboard shortcut recorder dialog
     hud.rs           on-screen indicator
+    menu_entry.rs    menu icon matching the connected dial
 po/                  translations (gettext)
-assets/              D100H front photo
+assets/              dial pictures and icons
 gnome-extension/     extension publishing the focused window
 udev/                udev rule for input permissions
 packaging/           .deb package

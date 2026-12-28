@@ -7,6 +7,7 @@ pub mod control_map;
 pub mod device_page;
 pub mod general_page;
 pub mod hud;
+pub mod menu_entry;
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -176,24 +177,6 @@ pub fn activate(app: &adw::Application, background: bool) {
     let header = adw::HeaderBar::new();
 
     // Menú de la derecha.
-    let about_action = gtk::gio::SimpleAction::new("about", None);
-    {
-        let window = window.clone();
-        about_action.connect_activate(move |_, _| {
-            let about = adw::AboutWindow::builder()
-                .application_name("Ulanzi Dial")
-                .application_icon("dev.ulanzi.dial")
-                .version(env!("CARGO_PKG_VERSION"))
-                .developer_name("gnacho")
-                .website("https://github.com/gnacho/ulanzi-dial")
-                .issue_url("https://github.com/gnacho/ulanzi-dial/issues")
-                .license_type(gtk::License::Gpl30)
-                .build();
-            about.set_transient_for(Some(&window));
-            about.present();
-        });
-    }
-    app.add_action(&about_action);
     let quit_action = gtk::gio::SimpleAction::new("quit", None);
     {
         let app = app.clone();
@@ -234,6 +217,29 @@ pub fn activate(app: &adw::Application, background: bool) {
         overlay: overlay.clone(),
         banner: banner.clone(),
     });
+
+    let about_action = gtk::gio::SimpleAction::new("about", None);
+    {
+        let window = window.clone();
+        let shared = shared.clone();
+        about_action.connect_activate(move |_, _| {
+            let model = shared.config.borrow().model;
+            let about = adw::AboutWindow::builder()
+                .application_name("Ulanzi Dial")
+                .application_icon(menu_entry::icon(model))
+                .version(env!("CARGO_PKG_VERSION"))
+                .developer_name("gnacho")
+                .website("https://github.com/gnacho/ulanzi-dial")
+                .issue_url("https://github.com/gnacho/ulanzi-dial/issues")
+                .license_type(gtk::License::Gpl30)
+                .build();
+            about.set_transient_for(Some(&window));
+            about.present();
+        });
+    }
+    app.add_action(&about_action);
+
+    menu_entry::refresh(shared.config.borrow().model);
 
     // --- páginas ---
     let device = device_page::DevicePage::new(shared.config.clone(), {
@@ -332,6 +338,7 @@ pub fn activate(app: &adw::Application, background: bool) {
                             cfg.model = model;
                             cfg.save();
                         }
+                        menu_entry::update(model);
                         shared.banner.set_title(&disconnected_hint(model));
                         device.borrow_mut().set_model(model);
                         shared.banner.set_revealed(false);

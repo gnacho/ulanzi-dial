@@ -20,6 +20,7 @@ extension=$share/gnome-shell/extensions/ulanzi-dial-focus@gnacho
 install -Dm755 -s "$target/release/ulanzi-dial" "$root/usr/bin/ulanzi-dial"
 install -Dm644 packaging/dev.ulanzi.dial.desktop -t "$share/applications"
 install -Dm644 assets/device-d100n.svg "$share/icons/hicolor/scalable/apps/dev.ulanzi.dial.svg"
+install -Dm644 assets/device-d100h.svg "$share/icons/hicolor/scalable/apps/dev.ulanzi.dial.d100h.svg"
 install -Dm644 gnome-extension/metadata.json gnome-extension/extension.js -t "$extension"
 # Both must sort before 73-seat-late.rules, which applies the uaccess tag.
 install -Dm644 udev/70-dial-mini.rules -t "$root/usr/lib/udev/rules.d"

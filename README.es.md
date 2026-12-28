@@ -241,8 +241,9 @@ src/
     general_page.rs  pestaña General (ruleta, comportamiento, aplicaciones)
     chord_dialog.rs  diálogo de captura de atajos de teclado
     hud.rs           indicador en pantalla
+    menu_entry.rs    icono del menú según el dial conectado
 po/                  traducciones (gettext)
-assets/              foto frontal del D100H
+assets/              imágenes e iconos de los diales
 gnome-extension/     extensión que publica la ventana activa
 udev/                regla udev para permisos de input
 packaging/           paquete .deb
