@@ -235,7 +235,7 @@ pub fn activate(app: &adw::Application, background: bool) {
         move |msg| shared.toast(msg)
     });
     let device_tab = stack.add_titled(&device.borrow().widget, Some("device"), &gettext("Device"));
-    device_tab.set_icon_name(Some("multimedia-volume-control-symbolic"));
+    device_tab.set_icon_name(Some("input-keyboard-symbolic"));
 
     // Perfiles por aplicación: la extensión de GNOME publica la ventana activa.
     {

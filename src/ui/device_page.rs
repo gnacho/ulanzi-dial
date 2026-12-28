@@ -5,6 +5,7 @@ use std::rc::Rc;
 
 use adw::prelude::*;
 use gtk4 as gtk;
+use gtk4::gio;
 use libadwaita as adw;
 
 use super::control_map::ControlMap;
@@ -25,6 +26,7 @@ pub struct DevicePage {
     on_toast: Rc<dyn Fn(String)>,
     model: Model,
     row: adw::ActionRow,
+    icon: gtk::Image,
     desc: gtk::Label,
     status_subtitle: gtk::Label,
     connection: Option<Connection>,
@@ -85,6 +87,7 @@ impl DevicePage {
             on_toast,
             model,
             row,
+            icon,
             desc,
             status_subtitle: subtitle,
             connection: None,
@@ -121,17 +124,30 @@ impl DevicePage {
             Connection::Bluetooth
         });
         self.battery = None;
+        self.refresh_icon();
         self.refresh_subtitle();
     }
 
     pub fn set_disconnected(&mut self) {
         self.connection = None;
+        self.refresh_icon();
         self.refresh_subtitle();
     }
 
     pub fn set_battery(&mut self, pct: u8) {
         self.battery = Some(pct);
         self.refresh_subtitle();
+    }
+
+    fn refresh_icon(&self) {
+        let names: &[&str] = match self.connection {
+            Some(Connection::Bluetooth) => &["bluetooth-symbolic"],
+            // Adwaita has no plain USB icon: fall back to its USB stick.
+            Some(Connection::Usb) => &["usb-symbolic", "media-removable-symbolic"],
+            None => &["input-keyboard-symbolic"],
+        };
+        self.icon
+            .set_from_gicon(&gio::ThemedIcon::from_names(names));
     }
 
     fn refresh_subtitle(&self) {
