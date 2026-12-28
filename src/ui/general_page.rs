@@ -52,21 +52,27 @@ pub fn build(
     let grp_dial = adw::PreferencesGroup::new();
     grp_dial.set_title(&gettext("Wheel"));
 
-    let sens = adw::SpinRow::new(
-        Some(&gtk::Adjustment::new(5.0, 1.0, 10.0, 1.0, 0.0, 0.0)),
-        1.0,
-        0,
-    );
+    let sens = adw::ActionRow::new();
     sens.set_title(&gettext("Sensitivity"));
     sens.set_subtitle(&gettext(
         "Only applies to scroll and zoom. Volume and brightness move one step at a time",
     ));
-    sens.set_value(config.borrow().sensitivity as f64);
+    let scale = gtk::Scale::with_range(gtk::Orientation::Horizontal, 1.0, 10.0, 1.0);
+    scale.set_round_digits(0);
+    scale.set_size_request(250, -1);
+    scale.set_valign(gtk::Align::Center);
+    let default = Config::default().sensitivity as f64;
+    scale.add_mark(1.0, gtk::PositionType::Bottom, Some(&gettext("Slow")));
+    scale.add_mark(default, gtk::PositionType::Bottom, None);
+    scale.add_mark(10.0, gtk::PositionType::Bottom, Some(&gettext("Fast")));
+    scale.update_property(&[gtk::accessible::Property::Label(&gettext("Sensitivity"))]);
+    scale.set_value(config.borrow().sensitivity as f64);
+    sens.add_suffix(&scale);
     {
         let config = config.clone();
-        sens.adjustment().connect_value_changed(move |adj| {
+        scale.connect_value_changed(move |scale| {
             let mut c = config.borrow_mut();
-            c.sensitivity = adj.value() as u8;
+            c.sensitivity = scale.value().round() as u8;
             c.save();
         });
     }

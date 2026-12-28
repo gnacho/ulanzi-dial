@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: ulanzi-dial\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 15:00+0400\n"
+"POT-Creation-Date: 2026-12-28 15:32+0400\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -299,6 +299,14 @@ msgstr ""
 msgid ""
 "Only applies to scroll and zoom. Volume and brightness move one step at a "
 "time"
+msgstr ""
+
+#: src/ui/general_page.rs
+msgid "Slow"
+msgstr ""
+
+#: src/ui/general_page.rs
+msgid "Fast"
 msgstr ""
 
 #: src/ui/general_page.rs
