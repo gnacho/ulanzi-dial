@@ -61,50 +61,50 @@ impl Layout {
     }
 }
 
-/// Puntos sacados de la foto real: tres botones en la franja superior, dos
+/// Puntos sacados del dibujo: tres botones en la franja superior, dos
 /// pulsadores en cada canto lateral y la rueda en el centro.
 static D100H: Layout = Layout {
-    png: include_bytes!("../../assets/device.png"),
-    origin: (330.0, 120.0),
-    size: (300.0, 330.0),
+    png: include_bytes!("../../assets/device-d100h.png"),
+    origin: (315.0, 112.0),
+    size: (330.0, 330.0),
     controls: &[
         control(
             Highlight::Button(ButtonId::TopLeft),
-            (0.17, 0.11),
+            (0.23, 0.18),
             (6.0, 6.0),
         ),
         control(
             Highlight::Button(ButtonId::TopCenter),
-            (0.50, 0.11),
+            (0.50, 0.18),
             (335.0, 6.0),
         ),
         control(
             Highlight::Button(ButtonId::TopRight),
-            (0.83, 0.11),
+            (0.77, 0.18),
             (664.0, 6.0),
         ),
         control(
             Highlight::Button(ButtonId::SideLeftUpper),
-            (0.05, 0.37),
-            (6.0, 176.0),
+            (0.08, 0.445),
+            (6.0, 190.0),
         ),
         control(
             Highlight::Button(ButtonId::SideLeftLower),
-            (0.05, 0.59),
-            (6.0, 330.0),
+            (0.08, 0.675),
+            (6.0, 325.0),
         ),
         control(
             Highlight::Button(ButtonId::SideRightUpper),
-            (0.95, 0.37),
-            (664.0, 176.0),
+            (0.92, 0.445),
+            (664.0, 190.0),
         ),
         control(
             Highlight::Button(ButtonId::SideRightLower),
-            (0.95, 0.59),
-            (664.0, 330.0),
+            (0.92, 0.675),
+            (664.0, 325.0),
         ),
-        control(Highlight::DialRotate, (0.31, 0.78), (167.0, 470.0)),
-        control(Highlight::DialPress, (0.50, 0.59), (503.0, 470.0)),
+        control(Highlight::DialRotate, (0.30, 0.82), (167.0, 470.0)),
+        control(Highlight::DialPress, (0.50, 0.617), (503.0, 470.0)),
     ],
 };
 
@@ -159,7 +159,6 @@ fn picture(layout: &Layout) -> gtk::Picture {
     pic.set_can_target(false);
     pic.set_content_fit(gtk::ContentFit::Contain);
     pic.set_size_request(layout.size.0 as i32, layout.size.1 as i32);
-    pic.add_css_class("dev-photo");
     pic
 }
 

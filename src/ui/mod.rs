@@ -111,11 +111,6 @@ fn load_css() {
         ctl-reset { border-radius: 6px; padding: 1px; color: @accent_color; }
         ctl-reset:hover { background: alpha(@accent_color, 0.2); }
         ctl-reset:focus-visible { outline: 2px solid @accent_color; }
-        .dev-photo {
-            background: white;
-            border-radius: 14px;
-            border: 1px solid @borders;
-        }
         .hud-window {
             background: alpha(black, 0.85);
             color: white;
