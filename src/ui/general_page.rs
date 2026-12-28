@@ -126,7 +126,9 @@ pub fn build(
 
     let autostart = adw::SwitchRow::new();
     autostart.set_title(&gettext("Start at login"));
-    autostart.set_subtitle(&gettext("The service starts with your desktop session"));
+    autostart.set_subtitle(&gettext(
+        "Runs in the background, without opening the window",
+    ));
     autostart.set_active(config.borrow().autostart);
     {
         let config = config.clone();
@@ -223,7 +225,7 @@ pub fn build(
 }
 
 /// Crea/elimina el .desktop de autostart en ~/.config/autostart.
-fn set_autostart(enabled: bool) {
+pub fn set_autostart(enabled: bool) {
     let Some(home) = std::env::var_os("HOME") else {
         return;
     };
@@ -243,7 +245,7 @@ fn set_autostart(enabled: bool) {
                 "[Desktop Entry]\n\
                  Type=Application\n\
                  Name=Ulanzi Dial\n\
-                 Exec=\"{exe}\"\n\
+                 Exec=\"{exe}\" --background\n\
                  Icon=dev.ulanzi.dial\n\
                  X-GNOME-Autostart-enabled=true\n"
             ),
@@ -331,6 +333,7 @@ mod tests {
             text.contains("Exec=\""),
             "Exec debe ir con ruta absoluta entre comillas"
         );
+        assert!(text.contains("\" --background\n"));
         assert!(text.contains("Icon=dev.ulanzi.dial"));
         assert!(text.contains("X-GNOME-Autostart-enabled=true"));
 

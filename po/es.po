@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: ulanzi-dial\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 14:38+0400\n"
+"POT-Creation-Date: 2026-12-28 14:55+0400\n"
 "PO-Revision-Date: 2026-12-28 14:18+0400\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -76,6 +76,10 @@ msgid "Lock"
 msgstr "Bloquear"
 
 #: src/backend/actions.rs
+msgid "Super"
+msgstr "Super"
+
+#: src/backend/actions.rs
 msgid "Run: {command}"
 msgstr "Ejecutar: {command}"
 
@@ -118,6 +122,10 @@ msgstr "Lateral der. · abajo"
 #: src/backend/keymap.rs
 msgid "Red button"
 msgstr "Botón rojo"
+
+#: src/main.rs
+msgid "Start without showing the window"
+msgstr "Arrancar sin mostrar la ventana"
 
 #: src/ui/chord_dialog.rs
 msgid "New tab"
@@ -224,20 +232,12 @@ msgid "This action does not run through a shortcut"
 msgstr "Esta acción no se ejecuta con un atajo"
 
 #: src/ui/control_map.rs
-msgid "Press"
-msgstr "Pulsar"
-
-#: src/ui/control_map.rs
 msgid "Wheel · turn"
 msgstr "Rueda · girar"
 
 #: src/ui/control_map.rs
 msgid "Wheel · press"
 msgstr "Rueda · pulsar"
-
-#: src/ui/control_map.rs
-msgid "Action"
-msgstr "Acción"
 
 #: src/ui/device_page.rs
 msgid "Looking for the dial…"
@@ -332,8 +332,8 @@ msgid "Start at login"
 msgstr "Arrancar al iniciar sesión"
 
 #: src/ui/general_page.rs
-msgid "The service starts with your desktop session"
-msgstr "El servicio se inicia con tu sesión de escritorio"
+msgid "Runs in the background, without opening the window"
+msgstr "Funciona en segundo plano, sin abrir la ventana"
 
 #: src/ui/general_page.rs
 msgid "Profile"
@@ -388,8 +388,12 @@ msgid "About"
 msgstr "Acerca de"
 
 #: src/ui/mod.rs
-msgid "About Ulanzi Dial"
-msgstr "Acerca de Ulanzi Dial"
+msgid "Quit"
+msgstr "Salir"
+
+#: src/ui/mod.rs
+msgid "Main menu"
+msgstr "Menú principal"
 
 #: src/ui/mod.rs
 msgid "Device"

@@ -20,6 +20,9 @@ GTK4 + libadwaita (Rust) configurator for the **Ulanzi Dial D100H** and
   custom commands.
 - On-screen HUD when turning (floating window; see the Wayland limitation
   below).
+- Keeps running when you close the window; launch it again to reopen it, or
+  choose Quit in the menu to stop it. `--background` starts it hidden, which is
+  what "Start at login" does.
 - Config at `~/.config/ulanzi-dial/config.toml` (readable TOML, no GSettings).
 
 ## Build and run

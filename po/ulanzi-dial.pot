@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: ulanzi-dial\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 14:38+0400\n"
+"POT-Creation-Date: 2026-12-28 14:55+0400\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -78,6 +78,10 @@ msgid "Lock"
 msgstr ""
 
 #: src/backend/actions.rs
+msgid "Super"
+msgstr ""
+
+#: src/backend/actions.rs
 msgid "Run: {command}"
 msgstr ""
 
@@ -119,6 +123,10 @@ msgstr ""
 
 #: src/backend/keymap.rs
 msgid "Red button"
+msgstr ""
+
+#: src/main.rs
+msgid "Start without showing the window"
 msgstr ""
 
 #: src/ui/chord_dialog.rs
@@ -226,19 +234,11 @@ msgid "This action does not run through a shortcut"
 msgstr ""
 
 #: src/ui/control_map.rs
-msgid "Press"
-msgstr ""
-
-#: src/ui/control_map.rs
 msgid "Wheel · turn"
 msgstr ""
 
 #: src/ui/control_map.rs
 msgid "Wheel · press"
-msgstr ""
-
-#: src/ui/control_map.rs
-msgid "Action"
 msgstr ""
 
 #: src/ui/device_page.rs
@@ -328,7 +328,7 @@ msgid "Start at login"
 msgstr ""
 
 #: src/ui/general_page.rs
-msgid "The service starts with your desktop session"
+msgid "Runs in the background, without opening the window"
 msgstr ""
 
 #: src/ui/general_page.rs
@@ -377,7 +377,11 @@ msgid "About"
 msgstr ""
 
 #: src/ui/mod.rs
-msgid "About Ulanzi Dial"
+msgid "Quit"
+msgstr ""
+
+#: src/ui/mod.rs
+msgid "Main menu"
 msgstr ""
 
 #: src/ui/mod.rs

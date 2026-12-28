@@ -19,6 +19,9 @@ Configurador GTK4 + libadwaita (Rust) para el **Ulanzi Dial D100H** y el
   zoom, pistas, deshacer/rehacer, copiar/pegar, captura, bloqueo, atajos y
   comandos personalizados.
 - HUD en pantalla al girar (ventana flotante; ver limitación Wayland abajo).
+- Sigue funcionando al cerrar la ventana; ábrela de nuevo desde el lanzador o
+  elige Salir en el menú para detenerla. `--background` la arranca oculta, que
+  es lo que hace "Arrancar al iniciar sesión".
 - Config en `~/.config/ulanzi-dial/config.toml` (TOML legible, sin GSettings).
 
 ## Compilar y ejecutar

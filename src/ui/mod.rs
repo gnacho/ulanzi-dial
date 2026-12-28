@@ -35,7 +35,10 @@ struct Shared {
 
 impl Shared {
     fn toast(&self, msg: impl Into<String>) {
-        self.overlay.add_toast(adw::Toast::new(&msg.into()));
+        // With the window hidden they would pile up until it is opened.
+        if self.overlay.is_mapped() {
+            self.overlay.add_toast(adw::Toast::new(&msg.into()));
+        }
     }
 
     fn with_executor<R>(&self, f: impl FnOnce(&mut ActionExecutor) -> R) -> Option<R> {
@@ -50,7 +53,7 @@ impl Shared {
                     tracing::warn!("uinput no disponible: {e}");
                     // Sin esta bandera, cada tecla del dial sacaba un toast
                     // nuevo mientras /dev/uinput siguiera inaccesible.
-                    if !self.executor_toasted.replace(true) {
+                    if self.overlay.is_mapped() && !self.executor_toasted.replace(true) {
                         self.toast(gettext("Could not create the virtual device (check the permissions of /dev/uinput)"));
                     }
                     return None;
@@ -117,7 +120,9 @@ fn load_css() {
     }
 }
 
-pub fn build_ui(app: &adw::Application) {
+/// Shows the window, building it first if needed. With `background` it stays
+/// hidden and the dial works all the same.
+pub fn activate(app: &adw::Application, background: bool) {
     // Con la app ya abierta, un clic en el icono reenvía activate: trae la
     // ventana existente al frente en vez de construir otra (sin esta guarda,
     // cada activate montaba un lector, una ventana y una suscripción D-Bus
@@ -130,6 +135,10 @@ pub fn build_ui(app: &adw::Application) {
     load_css();
 
     let config = Config::load();
+    if config.autostart {
+        // Refreshes entries written by older versions or from another path.
+        general_page::set_autostart(true);
+    }
 
     // --- backend ---
     let (tx, rx) = async_channel::unbounded::<BackendMsg>();
@@ -144,6 +153,8 @@ pub fn build_ui(app: &adw::Application) {
     // --- ventana ---
     let window = adw::ApplicationWindow::new(app);
     window.set_title(Some("Ulanzi Dial"));
+    // The hidden window keeps the application, and so the dial, running.
+    window.set_hide_on_close(true);
     // Ancha y no demasiado alta: tres columnas y tres filas de tarjetas.
     window.set_default_size(1020, 760);
     window.set_resizable(false); // el mapa se compone en un Grid de tamaño fijo
@@ -151,7 +162,7 @@ pub fn build_ui(app: &adw::Application) {
     let toolbar = adw::ToolbarView::new();
     let header = adw::HeaderBar::new();
 
-    // Menú de la derecha: Acerca de.
+    // Menú de la derecha.
     let about_action = gtk::gio::SimpleAction::new("about", None);
     {
         let window = window.clone();
@@ -170,13 +181,21 @@ pub fn build_ui(app: &adw::Application) {
         });
     }
     app.add_action(&about_action);
-    let about_menu = gtk::gio::Menu::new();
-    about_menu.append(Some(&gettext("About")), Some("app.about"));
-    let about_btn = gtk::MenuButton::new();
-    about_btn.set_icon_name("open-menu-symbolic");
-    about_btn.set_tooltip_text(Some(&gettext("About Ulanzi Dial")));
-    about_btn.set_menu_model(Some(&about_menu));
-    header.pack_end(&about_btn);
+    let quit_action = gtk::gio::SimpleAction::new("quit", None);
+    {
+        let app = app.clone();
+        quit_action.connect_activate(move |_, _| app.quit());
+    }
+    app.add_action(&quit_action);
+    app.set_accels_for_action("app.quit", &["<Control>q"]);
+    let menu = gtk::gio::Menu::new();
+    menu.append(Some(&gettext("About")), Some("app.about"));
+    menu.append(Some(&gettext("Quit")), Some("app.quit"));
+    let menu_btn = gtk::MenuButton::new();
+    menu_btn.set_icon_name("open-menu-symbolic");
+    menu_btn.set_tooltip_text(Some(&gettext("Main menu")));
+    menu_btn.set_menu_model(Some(&menu));
+    header.pack_end(&menu_btn);
 
     let stack = adw::ViewStack::new();
     let switcher = adw::ViewSwitcher::new();
@@ -288,7 +307,9 @@ pub fn build_ui(app: &adw::Application) {
         });
     }
 
-    window.present();
+    if !background {
+        window.present();
+    }
 }
 
 fn handle_event(
