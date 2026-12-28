@@ -96,10 +96,10 @@ pub struct Config {
     /// Ring light of the D100N; None until it is changed in the app.
     pub light: Option<Light>,
 
-    /// Asignación por botón físico (claves kebab-case: "top-left", …).
+    /// Asignación por botón físico (claves: "TopLeft", …).
     pub buttons: HashMap<ButtonId, ControlBinding>,
 
-    /// Overrides del mapa físico, p. ej. "top-left" = "Ctrl+X".
+    /// Overrides del mapa físico, p. ej. TopLeft = "Ctrl+X".
     /// Úsalos con la salida de `evtest` si el firmware difiere.
     pub keymap: HashMap<ButtonId, String>,
 
