@@ -4,9 +4,10 @@
 //!   `FFF1:0082` es un placeholder genérico y no sirve para identificarlo.
 //! - `grab()` aplica EVIOCGRAB: las teclas multimedia del firmware no llegan
 //!   al resto de aplicaciones mientras la app está activa.
-//! - Hotplug por reescaneo periódico de /dev/input (sencillo y robusto; no
-//!   requiere udev ni tokio).
+//! - Hotplug con inotify sobre /dev/input, más un reescaneo periódico por si
+//!   acaso (no requiere udev ni tokio).
 
+use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::Duration;
@@ -34,6 +35,8 @@ const RESCAN_INTERVAL: Duration = Duration::from_secs(1);
 const POLL_TIMEOUT: Duration = Duration::from_millis(100);
 /// La batería no cambia a la vista: con un refresco por minuto sobra.
 const BATTERY_INTERVAL: Duration = Duration::from_secs(60);
+/// The battery node can appear a moment after the keyboard one.
+const BATTERY_RETRY_INTERVAL: Duration = Duration::from_secs(5);
 
 /// Busca el nodo evdev que lleva los eventos de teclado del dial.
 pub fn find_device() -> Option<(PathBuf, Device)> {
@@ -95,11 +98,63 @@ pub fn spawn_reader(cfg: ReaderConfig, tx: Sender<BackendMsg>) -> thread::JoinHa
         .expect("no se pudo crear el hilo lector")
 }
 
+/// Reports changes in /dev/input, so that a dial is taken over as soon as it
+/// connects: until then its keys act on the desktop.
+struct NodeWatch(OwnedFd);
+
+impl NodeWatch {
+    fn new() -> std::io::Result<Self> {
+        // SAFETY: plain syscall; the result is checked before taking ownership.
+        let fd = unsafe { libc::inotify_init1(libc::IN_NONBLOCK | libc::IN_CLOEXEC) };
+        if fd == -1 {
+            return Err(std::io::Error::last_os_error());
+        }
+        // SAFETY: fd is valid and nobody else owns it.
+        let fd = unsafe { OwnedFd::from_raw_fd(fd) };
+        // IN_ATTRIB: a new node can't be opened until udev sets its permissions.
+        let events = libc::IN_CREATE | libc::IN_ATTRIB;
+        // SAFETY: valid fd and NUL-terminated path.
+        let watch =
+            unsafe { libc::inotify_add_watch(fd.as_raw_fd(), c"/dev/input".as_ptr(), events) };
+        if watch == -1 {
+            return Err(std::io::Error::last_os_error());
+        }
+        Ok(Self(fd))
+    }
+
+    /// Waits for a change, or for the timeout.
+    fn wait(&self, timeout: Duration) {
+        let mut fd = libc::pollfd {
+            fd: self.0.as_raw_fd(),
+            events: libc::POLLIN,
+            revents: 0,
+        };
+        // SAFETY: a single valid pollfd.
+        unsafe { libc::poll(&mut fd, 1, timeout.as_millis() as libc::c_int) };
+        let mut buf = [0u8; 4096];
+        // SAFETY: the buffer is valid for its whole length.
+        while unsafe { libc::read(self.0.as_raw_fd(), buf.as_mut_ptr().cast(), buf.len()) } > 0 {}
+    }
+}
+
+fn send_battery(tx: &Sender<BackendMsg>) -> bool {
+    let level = read_battery();
+    if let Some(pct) = level {
+        let _ = tx.send_blocking(BackendMsg::Battery(pct));
+    }
+    level.is_some()
+}
+
 fn reader_loop(cfg: ReaderConfig, tx: Sender<BackendMsg>) {
+    let watch = NodeWatch::new()
+        .inspect_err(|e| tracing::warn!("no se puede vigilar /dev/input: {e}"))
+        .ok();
     loop {
         let Some((path, mut device)) = find_device() else {
-            // Sin dispositivo: reescaneo periódico hasta que aparezca.
-            thread::sleep(RESCAN_INTERVAL);
+            match &watch {
+                Some(watch) => watch.wait(RESCAN_INTERVAL),
+                None => thread::sleep(RESCAN_INTERVAL),
+            }
             continue;
         };
 
@@ -114,7 +169,6 @@ fn reader_loop(cfg: ReaderConfig, tx: Sender<BackendMsg>) {
 
         // evdev 0.12 no expone set_nonblocking: fcntl directo sobre el fd.
         {
-            use std::os::unix::io::AsRawFd;
             let fd = device.as_raw_fd();
             // SAFETY: fd válido y abierto; F_SETFL con O_NONBLOCK es seguro.
             if unsafe { libc::fcntl(fd, libc::F_SETFL, libc::O_NONBLOCK) } == -1 {
@@ -123,9 +177,7 @@ fn reader_loop(cfg: ReaderConfig, tx: Sender<BackendMsg>) {
         }
 
         let _ = tx.send_blocking(BackendMsg::Connected(name));
-        if let Some(pct) = read_battery() {
-            let _ = tx.send_blocking(BackendMsg::Battery(pct));
-        }
+        let mut battery_known = send_battery(&tx);
         let mut last_battery = std::time::Instant::now();
 
         let mut decoder = Decoder::new(cfg.keymap.clone());
@@ -134,7 +186,6 @@ fn reader_loop(cfg: ReaderConfig, tx: Sender<BackendMsg>) {
         // hasta que llegan eventos o vence el timeout (batería y
         // desconexión). El sondeo de 25 ms eran ~40 despertares por segundo
         // con el dial conectado aunque no pasara nada.
-        use std::os::unix::io::AsRawFd;
         let mut fds = [libc::pollfd {
             fd: device.as_raw_fd(),
             events: libc::POLLIN,
@@ -177,11 +228,14 @@ fn reader_loop(cfg: ReaderConfig, tx: Sender<BackendMsg>) {
             }
             // La batería se refresca en sesión: al conectar solo se lee una
             // vez y el nivel quedaba congelado hasta reconectar.
-            if last_battery.elapsed() >= BATTERY_INTERVAL {
+            let interval = if battery_known {
+                BATTERY_INTERVAL
+            } else {
+                BATTERY_RETRY_INTERVAL
+            };
+            if last_battery.elapsed() >= interval {
                 last_battery = std::time::Instant::now();
-                if let Some(pct) = read_battery() {
-                    let _ = tx.send_blocking(BackendMsg::Battery(pct));
-                }
+                battery_known = send_battery(&tx);
             }
         }
 
