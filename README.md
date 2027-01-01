@@ -124,10 +124,10 @@ If your unit differs, edit `~/.config/ulanzi-dial/config.toml`:
 
 ```toml
 [keymap]
-top-left = "Ctrl+X"
-top-center = "Ctrl+C"
-# keys: top-left, top-center, top-right,
-#       side-left-upper, side-left-lower, side-right-upper, side-right-lower
+TopLeft = "Ctrl+X"
+TopCenter = "Ctrl+B"
+# keys: TopLeft, TopCenter, TopRight,
+#       SideLeftUpper, SideLeftLower, SideRightUpper, SideRightLower
 ```
 
 ## Volume
@@ -192,14 +192,14 @@ your shell every time you press the control.
 In `config.toml` the same binding is stored as a table:
 
 ```toml
-[buttons.side-right-upper]
+[buttons.SideRightUpper]
 press = { command = "gnome-calculator" }
 ```
 
 Recorded keyboard shortcuts are stored the same way:
 
 ```toml
-[buttons.top-left]
+[buttons.TopLeft]
 press = { chord = "Ctrl+Shift+T" }
 ```
 
