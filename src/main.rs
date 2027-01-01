@@ -2,6 +2,7 @@
 
 mod backend;
 mod config;
+mod i18n;
 mod ui;
 
 use adw::prelude::*;
@@ -16,6 +17,8 @@ fn main() {
                 .unwrap_or_else(|_| "ulanzi_dial=info".into()),
         )
         .init();
+
+    i18n::init();
 
     // El .desktop de ~/.config/autostart arranca con --hidden: al iniciar
     // sesión queremos el lector del dial, no una ventana en la cara. Los

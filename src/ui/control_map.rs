@@ -18,6 +18,7 @@ use libadwaita::prelude::*;
 use crate::backend::actions::{self, Action};
 use crate::backend::keymap::ButtonId;
 use crate::config::Config;
+use crate::i18n::{gettext, gettext_noop};
 
 const DEVICE_PNG: &[u8] = include_bytes!("../../assets/device.png");
 
@@ -125,8 +126,8 @@ fn chord_display(combo: &crate::backend::keymap::KeyCombo) -> String {
     let plain = !combo.ctrl && !combo.shift && !combo.alt && !combo.logo;
     if plain {
         match combo.key {
-            Key::KEY_PLAYPAUSE => return "Play".to_string(),
-            Key::KEY_MUTE => return "Mudo".to_string(),
+            Key::KEY_PLAYPAUSE => return gettext("Play"),
+            Key::KEY_MUTE => return gettext("Muted"),
             _ => {}
         }
     }
@@ -138,7 +139,8 @@ fn dropdown(
     current: &Action,
     on_change: impl Fn(Action) + 'static,
 ) -> gtk::DropDown {
-    let labels: Vec<&str> = options.iter().map(|(_, l)| *l).collect();
+    let labels: Vec<String> = options.iter().map(|(_, l)| gettext(*l)).collect();
+    let labels: Vec<&str> = labels.iter().map(String::as_str).collect();
     let dd = gtk::DropDown::from_strings(&labels);
     dd.set_selected(actions::index_of(options, current));
     dd.add_css_class("flat");
@@ -162,15 +164,15 @@ fn open_command_dialog(
 ) {
     let dialog = adw::MessageDialog::new(
         parent,
-        Some("Comando personalizado"),
-        Some("Se ejecuta con tu shell al pulsar el control."),
+        Some(&gettext("Custom command")),
+        Some(&gettext("Runs in your shell when you press the control.")),
     );
     let entry = gtk::Entry::new();
-    entry.set_placeholder_text(Some("notify-send \"Hola desde el dial\""));
+    entry.set_placeholder_text(Some(&gettext("notify-send \"Hello from the dial\"")));
     entry.set_width_chars(38);
     dialog.set_extra_child(Some(&entry));
-    dialog.add_response("cancel", "Cancelar");
-    dialog.add_response("save", "Guardar");
+    dialog.add_response("cancel", &gettext("Cancel"));
+    dialog.add_response("save", &gettext("Save"));
     dialog.set_response_appearance("save", adw::ResponseAppearance::Suggested);
     dialog.set_default_response(Some("save"));
     dialog.set_close_response("cancel");
@@ -245,7 +247,7 @@ fn icon_factory(options: &'static [(Action, &'static str)]) -> gtk::SignalListIt
         let text = string.string();
         let icon = options
             .iter()
-            .find(|(_, label)| *label == text.as_str())
+            .find(|(_, label)| gettext(*label) == text.as_str())
             .map(|(action, _)| action.icon())
             .unwrap_or("action-unavailable-symbolic");
         image.set_icon_name(Some(icon));
@@ -331,7 +333,7 @@ impl ControlMap {
 
             let chord_text = match press_cur.shortcut() {
                 Some(combo) => chord_display(&combo),
-                None => "Sin atajo".to_string(),
+                None => gettext("No shortcut"),
             };
             let chord_known = press_cur.shortcut().is_some();
             // El botón lleva una etiqueta propia para poder recortarla: el
@@ -346,10 +348,10 @@ impl ControlMap {
             chord_button.set_child(Some(&chord_label));
             chord_button.set_size_request(102, -1);
             chord_button.set_sensitive(chord_known);
-            chord_button.set_tooltip_text(Some(if chord_known {
-                "Grabar otro atajo de teclado"
+            chord_button.set_tooltip_text(Some(&if chord_known {
+                gettext("Record another keyboard shortcut")
             } else {
-                "Esta acción no se ejecuta con un atajo"
+                gettext("This action does not run through a shortcut")
             }));
 
             let press_dd = dropdown(actions::press_options(), &press_cur, {
@@ -379,13 +381,16 @@ impl ControlMap {
                         Some(combo) => {
                             chord_label.set_label(&chord_display(&combo));
                             chord_button.set_sensitive(true);
-                            chord_button.set_tooltip_text(Some("Grabar otro atajo de teclado"));
+                            chord_button.set_tooltip_text(Some(&gettext(
+                                "Record another keyboard shortcut",
+                            )));
                         }
                         None => {
-                            chord_label.set_label("Sin atajo");
+                            chord_label.set_label(&gettext("No shortcut"));
                             chord_button.set_sensitive(false);
-                            chord_button
-                                .set_tooltip_text(Some("Esta acción no se ejecuta con un atajo"));
+                            chord_button.set_tooltip_text(Some(&gettext(
+                                "This action does not run through a shortcut",
+                            )));
                         }
                     }
                     on_change(action);
@@ -431,7 +436,10 @@ impl ControlMap {
             let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
             row.append(&press_dd);
             row.append(&chord_button);
-            control_card(id.label(), &[("Pulsar", row.upcast_ref::<gtk::Widget>())])
+            control_card(
+                &id.label(),
+                &[(&gettext("Press"), row.upcast_ref::<gtk::Widget>())],
+            )
         };
 
         for id in [
@@ -457,19 +465,20 @@ impl ControlMap {
         let dial_specs: &[DialSpec] = &[
             (
                 Highlight::DialRotate,
-                "Rueda · girar",
+                gettext_noop("Wheel · turn"),
                 |c| c.dial_rotate.clone(),
                 actions::rotate_options(),
             ),
             (
                 Highlight::DialPress,
-                "Rueda · pulsar",
+                gettext_noop("Wheel · press"),
                 |c| c.dial_press.clone(),
                 actions::press_options(),
             ),
         ];
         for (hl, name, getter, options) in dial_specs {
-            let name: &'static str = name;
+            let name = gettext(*name);
+            let card_name = name.clone();
             let current = getter(&config.borrow());
             let cfg = config.clone();
             let updating = updating.clone();
@@ -491,7 +500,10 @@ impl ControlMap {
                 }
                 toast(format!("{} → {}", name, action.label()));
             });
-            let card = control_card(name, &[("Acción", dd.upcast_ref::<gtk::Widget>())]);
+            let card = control_card(
+                &card_name,
+                &[(&gettext("Action"), dd.upcast_ref::<gtk::Widget>())],
+            );
             cards.borrow_mut().insert(*hl, card);
         }
 
@@ -650,12 +662,14 @@ impl ControlMap {
                     Some(combo) => {
                         label.set_label(&chord_display(&combo));
                         button.set_sensitive(true);
-                        button.set_tooltip_text(Some("Grabar otro atajo de teclado"));
+                        button.set_tooltip_text(Some(&gettext("Record another keyboard shortcut")));
                     }
                     None => {
-                        label.set_label("Sin atajo");
+                        label.set_label(&gettext("No shortcut"));
                         button.set_sensitive(false);
-                        button.set_tooltip_text(Some("Esta acción no se ejecuta con un atajo"));
+                        button.set_tooltip_text(Some(&gettext(
+                            "This action does not run through a shortcut",
+                        )));
                     }
                 }
             }

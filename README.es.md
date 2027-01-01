@@ -26,10 +26,10 @@ Dependencias de sistema:
 
 ```bash
 # Fedora
-sudo dnf install gtk4-devel libadwaita-devel rust cargo
+sudo dnf install gtk4-devel libadwaita-devel gettext rust cargo
 
 # Debian/Ubuntu
-sudo apt install libgtk-4-dev libadwaita-1-dev cargo
+sudo apt install libgtk-4-dev libadwaita-1-dev gettext cargo
 ```
 
 ```bash
@@ -40,6 +40,15 @@ cargo run --release
 
 ```bash
 install -Dm755 target/release/ulanzi-dial ~/.local/bin/ulanzi-dial
+```
+
+Traducciones, que se buscan en `share/locale` junto al directorio `bin`:
+
+```bash
+for po in po/*.po; do
+  dir=~/.local/share/locale/$(basename "$po" .po)/LC_MESSAGES
+  mkdir -p "$dir" && msgfmt -o "$dir/ulanzi-dial.mo" "$po"
+done
 ```
 
 Entrada de menú en `~/.local/share/applications/dev.ulanzi.dial.desktop`:
@@ -172,11 +181,22 @@ Los atajos de teclado grabados se guardan igual:
 press = { chord = "Ctrl+Shift+T" }
 ```
 
+## Traducciones
+
+La interfaz sigue el idioma del sistema. El idioma de origen es el inglés y las
+traducciones están en `po/`.
+
+- Idioma nuevo: `msginit -l <idioma> -i po/ulanzi-dial.pot -o po/<idioma>.po`,
+  tradúcelo y ejecuta `cargo run`: la compilación procesa cada `po/*.po`.
+- Tras cambiar textos en el código: `po/update.sh`.
+- Para probar un idioma: `LANGUAGE=es cargo run`.
+
 ## Estructura
 
 ```
 src/
   main.rs            entrada (adw::Application)
+  i18n.rs            configuración de gettext
   config.rs          config.toml: carga/guardado, keymap overrides
   backend/
     keymap.rs        códigos físicos → identidad lógica (testeado)
@@ -191,6 +211,7 @@ src/
     general_page.rs  pestaña General (ruleta, comportamiento, perfil)
     chord_dialog.rs  diálogo de captura de atajos de teclado
     hud.rs           indicador en pantalla
+po/                  traducciones (gettext)
 assets/              foto frontal del D100H
 gnome-extension/     extensión que publica la ventana activa
 udev/                regla udev para permisos de input

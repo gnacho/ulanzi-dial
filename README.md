@@ -27,10 +27,10 @@ System dependencies:
 
 ```bash
 # Fedora
-sudo dnf install gtk4-devel libadwaita-devel rust cargo
+sudo dnf install gtk4-devel libadwaita-devel gettext rust cargo
 
 # Debian/Ubuntu
-sudo apt install libgtk-4-dev libadwaita-1-dev cargo
+sudo apt install libgtk-4-dev libadwaita-1-dev gettext cargo
 ```
 
 ```bash
@@ -41,6 +41,15 @@ cargo run --release
 
 ```bash
 install -Dm755 target/release/ulanzi-dial ~/.local/bin/ulanzi-dial
+```
+
+Translations, looked up in `share/locale` next to the `bin` directory:
+
+```bash
+for po in po/*.po; do
+  dir=~/.local/share/locale/$(basename "$po" .po)/LC_MESSAGES
+  mkdir -p "$dir" && msgfmt -o "$dir/ulanzi-dial.mo" "$po"
+done
 ```
 
 Menu entry at `~/.local/share/applications/dev.ulanzi.dial.desktop`:
@@ -194,11 +203,22 @@ Recorded keyboard shortcuts are stored the same way:
 press = { chord = "Ctrl+Shift+T" }
 ```
 
+## Translations
+
+The interface follows the system language. English is the source language and
+translations live in `po/`.
+
+- New language: `msginit -l <lang> -i po/ulanzi-dial.pot -o po/<lang>.po`,
+  translate it and run `cargo run`: the build compiles every `po/*.po`.
+- After changing strings in the code: `po/update.sh`.
+- To try a language: `LANGUAGE=es cargo run`.
+
 ## Layout
 
 ```
 src/
   main.rs            entry point (adw::Application)
+  i18n.rs            gettext setup
   config.rs          config.toml: load/save, keymap overrides
   backend/
     keymap.rs        physical codes to logical identity (tested)
@@ -213,6 +233,7 @@ src/
     general_page.rs  General tab (wheel, behaviour, profile)
     chord_dialog.rs  keyboard shortcut recorder dialog
     hud.rs           on-screen indicator
+po/                  translations (gettext)
 assets/              D100H front photo
 gnome-extension/     extension publishing the focused window
 udev/                udev rule for input permissions
