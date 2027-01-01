@@ -515,7 +515,7 @@ mod tests {
             "Shift+F10",
             "Print",
         ] {
-            let combo = parse_combo(spec).unwrap_or_else(|| panic!("no parsea: {spec}"));
+            let combo = parse_combo(spec).unwrap_or_else(|| panic!("does not parse: {spec}"));
             assert_eq!(parse_combo(&combo.label()), Some(combo), "{spec}");
         }
         assert_eq!(parse_combo("Ctrl+Shift+T").unwrap().label(), "Ctrl+Shift+T");
@@ -544,7 +544,7 @@ mod tests {
             ButtonId::SideRightLower,
         ];
         for id in all {
-            assert!(map.buttons.iter().any(|(b, _)| *b == id), "falta {id:?}");
+            assert!(map.buttons.iter().any(|(b, _)| *b == id), "{id:?} missing");
         }
     }
 
@@ -572,8 +572,8 @@ mod tests {
             "W",
             "BRIGHTNESSUP",
         ] {
-            let key = named_key(name).unwrap_or_else(|| panic!("falta {name} en la tabla"));
-            assert!(declared.contains(&key), "{name} no queda declarada");
+            let key = named_key(name).unwrap_or_else(|| panic!("{name} missing from the table"));
+            assert!(declared.contains(&key), "{name} is not declared");
         }
         for modifier in ["LEFTCTRL", "LEFTSHIFT", "LEFTALT"] {
             let key = named_key(modifier).unwrap();
@@ -604,7 +604,7 @@ mod tests {
             "EJECTCD",
             "FASTFORWARD",
         ] {
-            assert!(named_key(name).is_some(), "falta {name} en la tabla");
+            assert!(named_key(name).is_some(), "{name} missing from the table");
         }
         assert_eq!(named_key("KEY_KP1"), named_key("KP1"));
     }

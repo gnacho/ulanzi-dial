@@ -46,7 +46,7 @@ impl Shared {
                     self.executor_toasted.set(false);
                 }
                 Err(e) => {
-                    tracing::warn!("uinput no disponible: {e}");
+                    tracing::warn!("uinput unavailable: {e}");
                     // Sin esta bandera, cada tecla del dial sacaba un toast
                     // nuevo mientras /dev/uinput siguiera inaccesible.
                     if !self.executor_toasted.replace(true) {

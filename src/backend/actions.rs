@@ -193,7 +193,7 @@ impl ActionExecutor {
             .map(|(t, c, v)| InputEvent::new(*t, *c, *v))
             .collect();
         if let Err(e) = self.dev.emit(&evs) {
-            tracing::warn!("uinput emit falló: {e}");
+            tracing::warn!("uinput emit failed: {e}");
         }
     }
 
@@ -321,7 +321,7 @@ impl ActionExecutor {
                     .map(|s| s.success())
                     .unwrap_or(false);
                 if !ok {
-                    tracing::warn!("wpctl set-volume falló; usando teclas");
+                    tracing::warn!("wpctl set-volume failed; using keys");
                     self.tap_volume_keys(delta);
                     return None;
                 }
@@ -339,7 +339,7 @@ impl ActionExecutor {
                     .map(|s| s.success())
                     .unwrap_or(false);
                 if !ok {
-                    tracing::warn!("pactl set-sink-volume falló; usando teclas");
+                    tracing::warn!("pactl set-sink-volume failed; using keys");
                     self.tap_volume_keys(delta);
                     return None;
                 }
@@ -407,7 +407,7 @@ impl ActionExecutor {
 
 fn run_command(cmd: &str) {
     if let Err(e) = std::process::Command::new("sh").arg("-c").arg(cmd).spawn() {
-        tracing::warn!("no se pudo lanzar '{cmd}': {e}");
+        tracing::warn!("could not launch '{cmd}': {e}");
     }
 }
 
@@ -494,7 +494,7 @@ mod tests {
                     icon.ends_with("-symbolic"),
                     "{label}: {icon} no es un icono simbolico"
                 );
-                assert!(!icon.is_empty(), "{label}: sin icono");
+                assert!(!icon.is_empty(), "{label}: no icon");
             }
         }
     }

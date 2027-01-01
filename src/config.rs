@@ -208,15 +208,15 @@ impl Config {
                     let bak = path.with_extension("toml.bak");
                     match std::fs::copy(&path, &bak) {
                         Ok(_) => tracing::warn!(
-                            "config.toml inválido ({e}); copia en config.toml.bak; usando valores por defecto"
+                            "invalid config.toml ({e}); copied to config.toml.bak; using defaults"
                         ),
                         Err(_) => {
-                            tracing::warn!("config.toml inválido ({e}); usando valores por defecto")
+                            tracing::warn!("invalid config.toml ({e}); using defaults")
                         }
                     }
                 }
             },
-            Err(_) => tracing::info!("sin config.toml; usando valores por defecto"),
+            Err(_) => tracing::info!("no config.toml; using defaults"),
         }
         Config::default()
     }
@@ -229,7 +229,7 @@ impl Config {
         let text = match toml::to_string_pretty(self) {
             Ok(text) => text,
             Err(e) => {
-                tracing::warn!("no se pudo serializar la config: {e}");
+                tracing::warn!("could not serialize the config: {e}");
                 return;
             }
         };
@@ -249,12 +249,12 @@ impl Config {
         match written {
             Ok(()) => {
                 if let Err(e) = std::fs::rename(&tmp, &path) {
-                    tracing::warn!("no se pudo reemplazar config.toml: {e}");
+                    tracing::warn!("could not replace config.toml: {e}");
                     let _ = std::fs::remove_file(&tmp);
                 }
             }
             Err(e) => {
-                tracing::warn!("no se pudo guardar config.toml: {e}");
+                tracing::warn!("could not save config.toml: {e}");
                 let _ = std::fs::remove_file(&tmp);
             }
         }
@@ -269,7 +269,7 @@ impl Config {
                     entry.1 = combo;
                 }
             } else {
-                tracing::warn!("keymap: combo '{combo_str}' no reconocido para {id:?}");
+                tracing::warn!("keymap: unrecognized combo '{combo_str}' for {id:?}");
             }
         }
         map

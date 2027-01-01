@@ -102,8 +102,7 @@ pub struct ControlMap {
 }
 
 fn texture(bytes: &'static [u8]) -> gtk::gdk::Texture {
-    gtk::gdk::Texture::from_bytes(&gtk::glib::Bytes::from_static(bytes))
-        .expect("PNG de asset empaquetado")
+    gtk::gdk::Texture::from_bytes(&gtk::glib::Bytes::from_static(bytes)).expect("bundled PNG asset")
 }
 
 fn picture(bytes: &'static [u8]) -> gtk::Picture {
