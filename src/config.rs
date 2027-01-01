@@ -11,10 +11,19 @@ use serde::{Deserialize, Serialize};
 use crate::backend::actions::Action;
 use crate::backend::keymap::{parse_combo, ButtonId, KeyMap};
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+/// Something of the dial that takes an action.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Slot {
+    DialRotate,
+    DialPress,
+    Button(ButtonId),
+}
+
+/// Actions of a button. Unset in a profile means the global one.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct ControlBinding {
-    /// Acción al pulsar el botón.
-    pub press: Action,
+    pub press: Option<Action>,
 }
 
 /// Cómo se aplica el volumen al girar la rueda.
@@ -43,8 +52,6 @@ pub struct Config {
     pub exclusive_grab: bool,
     pub autostart: bool,
 
-    /// Rueda: global por diseño, no se perfilea (el firmware no emite
-    /// eventos de rueda mientras hay un botón mantenido).
     pub dial_rotate: Action,
     pub dial_press: Action,
 
@@ -55,25 +62,44 @@ pub struct Config {
     /// Úsalos con la salida de `evtest` si el firmware difiere.
     pub keymap: HashMap<ButtonId, String>,
 
-    /// Perfiles por aplicación (conmutación automática: pendiente de
-    /// foreign-toplevel en Wayland; por ahora se aplican manualmente).
+    /// Actions per application; those of the focused one win.
     /// BTreeMap para que [profiles.*] salga siempre en el mismo orden.
     pub profiles: BTreeMap<String, Profile>,
-    /// Perfil fijado a mano en la pestaña General; manda sobre la app activa.
-    pub pinned_profile: Option<String>,
     /// Perfil impuesto por la ventana activa. No se guarda en el fichero.
     #[serde(skip)]
     pub active_profile: Option<String>,
 }
 
-/// Asignaciones propias de una aplicación concreta.
-///
-/// Solo los botones se perfilean: la rueda es global por diseño (el
-/// firmware no emite eventos de rueda mientras hay un botón mantenido).
+/// Actions of one application; the missing ones are global.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Profile {
+    pub dial_rotate: Option<Action>,
+    pub dial_press: Option<Action>,
     pub buttons: HashMap<ButtonId, ControlBinding>,
+}
+
+impl Profile {
+    fn set(&mut self, slot: Slot, action: Option<Action>) {
+        match slot {
+            Slot::DialRotate => self.dial_rotate = action,
+            Slot::DialPress => self.dial_press = action,
+            Slot::Button(id) => {
+                self.buttons.insert(id, ControlBinding { press: action });
+                self.buttons.retain(|_, binding| binding.press.is_some());
+            }
+        }
+    }
+
+    /// How many actions differ from the global ones.
+    pub fn changes(&self) -> usize {
+        let buttons = self.buttons.values().map(|binding| &binding.press);
+        [&self.dial_rotate, &self.dial_press]
+            .into_iter()
+            .chain(buttons)
+            .flatten()
+            .count()
+    }
 }
 
 impl Default for Config {
@@ -82,43 +108,43 @@ impl Default for Config {
         buttons.insert(
             ButtonId::TopLeft,
             ControlBinding {
-                press: Action::Undo,
+                press: Some(Action::Undo),
             },
         );
         buttons.insert(
             ButtonId::TopCenter,
             ControlBinding {
-                press: Action::PlayPause,
+                press: Some(Action::PlayPause),
             },
         );
         buttons.insert(
             ButtonId::TopRight,
             ControlBinding {
-                press: Action::Redo,
+                press: Some(Action::Redo),
             },
         );
         buttons.insert(
             ButtonId::SideLeftUpper,
             ControlBinding {
-                press: Action::Copy,
+                press: Some(Action::Copy),
             },
         );
         buttons.insert(
             ButtonId::SideLeftLower,
             ControlBinding {
-                press: Action::Paste,
+                press: Some(Action::Paste),
             },
         );
         buttons.insert(
             ButtonId::SideRightUpper,
             ControlBinding {
-                press: Action::Screenshot,
+                press: Some(Action::Screenshot),
             },
         );
         buttons.insert(
             ButtonId::SideRightLower,
             ControlBinding {
-                press: Action::Lock,
+                press: Some(Action::Lock),
             },
         );
         Self {
@@ -134,56 +160,70 @@ impl Default for Config {
             buttons,
             keymap: HashMap::new(),
             profiles: BTreeMap::new(),
-            pinned_profile: None,
             active_profile: None,
         }
     }
 }
 
 impl Config {
-    /// Clave del perfil que manda ahora mismo: el fijado a mano o el de la app activa.
-    pub fn current_profile_key(&self) -> Option<&String> {
-        self.pinned_profile
-            .as_ref()
-            .or(self.active_profile.as_ref())
-    }
-
-    pub fn current_profile(&self) -> Option<&Profile> {
-        self.current_profile_key()
-            .and_then(|key| self.profiles.get(key))
-    }
-
-    /// Acción efectiva de un botón: la del perfil activo si la tiene, si no la global.
-    pub fn press_for(&self, id: ButtonId) -> Action {
-        self.current_profile()
-            .and_then(|profile| profile.buttons.get(&id))
-            .map(|binding| binding.press.clone())
-            .unwrap_or_else(|| {
-                self.buttons
-                    .get(&id)
-                    .map(|binding| binding.press.clone())
-                    .unwrap_or(Action::None)
-            })
-    }
-
-    /// Guarda la acción de un botón en el perfil activo, creándolo si hace falta.
-    pub fn set_press(&mut self, id: ButtonId, action: Action) {
-        match self.current_profile_key().cloned() {
-            Some(key) => {
-                let profile = self.profiles.entry(key).or_default();
-                profile.buttons.insert(id, ControlBinding { press: action });
-            }
-            None => {
-                self.buttons.insert(id, ControlBinding { press: action });
-            }
+    /// Action set for a control: the global one, or the one of `app` if it has its own.
+    pub fn own_action(&self, app: Option<&str>, slot: Slot) -> Option<&Action> {
+        let Some(app) = app else {
+            return match slot {
+                Slot::DialRotate => Some(&self.dial_rotate),
+                Slot::DialPress => Some(&self.dial_press),
+                Slot::Button(id) => self.buttons.get(&id)?.press.as_ref(),
+            };
+        };
+        let profile = self.profiles.get(app)?;
+        match slot {
+            Slot::DialRotate => profile.dial_rotate.as_ref(),
+            Slot::DialPress => profile.dial_press.as_ref(),
+            Slot::Button(id) => profile.buttons.get(&id)?.press.as_ref(),
         }
     }
 
-    /// Fija la aplicación activa. Devuelve true si cambió el perfil efectivo.
-    pub fn set_active_app(&mut self, app: Option<String>) -> bool {
-        let before = self.current_profile_key().cloned();
+    /// Action a control has in `app`, falling back to the global one.
+    pub fn action_in(&self, app: Option<&str>, slot: Slot) -> Action {
+        self.own_action(app, slot)
+            .or_else(|| self.own_action(None, slot))
+            .cloned()
+            .unwrap_or(Action::None)
+    }
+
+    /// Action a control has right now, in the application in front.
+    pub fn action_for(&self, slot: Slot) -> Action {
+        self.action_in(self.active_profile.as_deref(), slot)
+    }
+
+    pub fn set_action(&mut self, app: Option<&str>, slot: Slot, action: Action) {
+        let Some(app) = app else {
+            match slot {
+                Slot::DialRotate => self.dial_rotate = action,
+                Slot::DialPress => self.dial_press = action,
+                Slot::Button(id) => {
+                    let press = Some(action);
+                    self.buttons.insert(id, ControlBinding { press });
+                }
+            }
+            return;
+        };
+        self.profiles
+            .entry(app.to_string())
+            .or_default()
+            .set(slot, Some(action));
+    }
+
+    /// Makes a control of `app` follow the global action again.
+    pub fn reset_action(&mut self, app: &str, slot: Slot) {
+        if let Some(profile) = self.profiles.get_mut(app) {
+            profile.set(slot, None);
+        }
+    }
+
+    /// Sets the application in front; one without a profile uses the global actions.
+    pub fn set_active_app(&mut self, app: Option<String>) {
         self.active_profile = app.filter(|app| self.profiles.contains_key(app));
-        self.current_profile_key().cloned() != before
     }
 }
 
@@ -290,7 +330,7 @@ mod tests {
         let back: Config = toml::from_str(&text).expect("deserialize");
         assert_eq!(back.sensitivity, 5);
         assert_eq!(back.buttons.len(), 7);
-        assert_eq!(back.buttons[&ButtonId::TopLeft].press, Action::Undo);
+        assert_eq!(back.buttons[&ButtonId::TopLeft].press, Some(Action::Undo));
     }
 
     #[test]
@@ -342,57 +382,68 @@ mod tests {
         assert_eq!(c.press, Action::Chord("Ctrl+Z".into()));
     }
 
+    const TURN: Slot = Slot::DialRotate;
+    const PLAY: Slot = Slot::Button(ButtonId::TopCenter);
+    const UNDO: Slot = Slot::Button(ButtonId::TopLeft);
+
     #[test]
     fn profile_overrides_and_falls_back() {
         let mut cfg = Config::default();
-        cfg.profiles.insert("firefox".into(), Profile::default());
-        assert_eq!(cfg.press_for(ButtonId::TopLeft), Action::Undo);
+        cfg.set_action(Some("gimp"), TURN, Action::Zoom);
+        cfg.set_action(Some("gimp"), UNDO, Action::Copy);
+        assert_eq!(cfg.action_for(TURN), Action::Volume, "gimp is not in front");
 
-        assert!(cfg.set_active_app(Some("firefox".into())));
-        assert_eq!(cfg.press_for(ButtonId::TopLeft), Action::Undo);
+        cfg.set_active_app(Some("gimp".into()));
+        assert_eq!(cfg.action_for(TURN), Action::Zoom);
+        assert_eq!(cfg.action_for(UNDO), Action::Copy);
+        assert_eq!(cfg.action_for(PLAY), Action::PlayPause);
+        assert_eq!(cfg.action_for(Slot::DialPress), Action::Mute);
 
-        cfg.set_press(ButtonId::TopLeft, Action::Redo);
-        assert_eq!(cfg.press_for(ButtonId::TopLeft), Action::Redo);
-        assert_eq!(
-            cfg.buttons.get(&ButtonId::TopLeft).map(|b| b.press.clone()),
-            Some(Action::Undo),
-            "la asignación global no cambia"
-        );
+        cfg.set_action(None, PLAY, Action::Copy);
+        assert_eq!(cfg.action_for(PLAY), Action::Copy, "follows the global one");
+        assert_eq!(cfg.action_in(None, TURN), Action::Volume);
 
-        assert!(cfg.set_active_app(None));
-        assert_eq!(cfg.press_for(ButtonId::TopLeft), Action::Undo);
+        cfg.set_active_app(Some("without-profile".into()));
+        assert_eq!(cfg.action_for(TURN), Action::Volume);
     }
 
     #[test]
-    fn unknown_app_is_ignored() {
+    fn reset_action_follows_the_global_one_again() {
         let mut cfg = Config::default();
-        assert!(!cfg.set_active_app(Some("not-a-profile".into())));
-        assert_eq!(cfg.current_profile_key(), None);
-        assert_eq!(cfg.press_for(ButtonId::TopLeft), Action::Undo);
+        cfg.set_action(Some("gimp"), TURN, Action::Zoom);
+        // "None" is an action of its own, not a missing one.
+        cfg.set_action(Some("gimp"), PLAY, Action::None);
+        assert_eq!(cfg.profiles["gimp"].changes(), 2);
+        assert_eq!(cfg.action_in(Some("gimp"), PLAY), Action::None);
+
+        cfg.reset_action("gimp", TURN);
+        cfg.reset_action("gimp", PLAY);
+        assert_eq!(cfg.action_in(Some("gimp"), PLAY), Action::PlayPause);
+        assert_eq!(cfg.profiles["gimp"].changes(), 0);
+        assert!(cfg.profiles["gimp"].buttons.is_empty());
     }
 
     #[test]
-    fn pinned_profile_wins_over_active() {
-        let mut cfg = Config::default();
-        cfg.profiles.insert("a".into(), Profile::default());
-        cfg.profiles.insert("b".into(), Profile::default());
-        cfg.set_active_app(Some("a".into()));
-        cfg.pinned_profile = Some("b".into());
-        assert_eq!(cfg.current_profile_key().map(String::as_str), Some("b"));
+    fn profiles_roundtrip_and_older_files_load() {
+        let mut cfg: Config = toml::from_str(
+            "pinned_profile = \"gimp\"\n[buttons.TopCenter]\npress = \"undo\"\n[profiles.gimp.buttons.TopCenter]\npress = \"redo\"",
+        )
+        .unwrap();
+        assert_eq!(cfg.action_for(PLAY), Action::Undo);
+        assert_eq!(cfg.action_for(UNDO), Action::None, "not in the file");
 
-        cfg.set_press(ButtonId::TopCenter, Action::Mute);
-        assert_eq!(
-            cfg.profiles
-                .get("b")
-                .and_then(|p| p.buttons.get(&ButtonId::TopCenter))
-                .map(|b| b.press.clone()),
-            Some(Action::Mute)
-        );
-        assert!(cfg
-            .profiles
-            .get("a")
-            .and_then(|p| p.buttons.get(&ButtonId::TopCenter))
-            .is_none());
+        let command = Action::Command("true".into());
+        cfg.set_action(Some("gimp"), TURN, Action::Zoom);
+        cfg.set_action(Some("gimp"), Slot::DialPress, command.clone());
+        cfg.set_action(Some("gimp"), UNDO, Action::Super);
+        cfg.profiles.insert("empty".into(), Profile::default());
+        let back: Config = toml::from_str(&toml::to_string_pretty(&cfg).unwrap()).unwrap();
+        let gimp = Some("gimp");
+        assert_eq!(back.action_in(gimp, TURN), Action::Zoom);
+        assert_eq!(back.action_in(gimp, Slot::DialPress), command);
+        assert_eq!(back.action_in(gimp, PLAY), Action::Redo);
+        assert_eq!(back.action_in(gimp, UNDO), Action::Super);
+        assert!(back.profiles.contains_key("empty"));
     }
 
     static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());

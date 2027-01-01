@@ -1,5 +1,7 @@
 //! Ensamblado de la ventana principal y cableado backend ↔ UI.
 
+pub mod app_dialog;
+pub mod apps;
 pub mod chord_dialog;
 pub mod control_map;
 pub mod device_page;
@@ -16,9 +18,12 @@ use libadwaita as adw;
 use crate::backend::actions::{Action, ActionExecutor};
 use crate::backend::decoder::DialEvent;
 use crate::backend::device::{self, BackendMsg, ReaderConfig};
-use crate::config::{Config, VolumeMode};
+use crate::config::{Config, Slot, VolumeMode};
 use crate::i18n::{gettext, gettext_f};
 use control_map::Highlight;
+
+/// How many recent applications are listed before the rest.
+const RECENT_APPS: usize = 5;
 
 /// Estado compartido entre la UI y el reenviador de eventos del backend.
 struct Shared {
@@ -84,6 +89,11 @@ fn load_css() {
             box-shadow: 0 0 0 3px alpha(@accent_color, 0.35);
         }
         .ctl-name { font-size: 11px; font-weight: bold; opacity: 0.6; }
+        .ctl-own > button:not(:checked) label, .ctl-own > button:not(:checked) image { color: @accent_color; }
+        .ctl-inherited > button label, .ctl-inherited > button image { opacity: 0.6; }
+        ctl-reset { border-radius: 6px; padding: 1px; color: @accent_color; }
+        ctl-reset:hover { background: alpha(@accent_color, 0.2); }
+        ctl-reset:focus-visible { outline: 2px solid @accent_color; }
         .hud-window {
             background: alpha(black, 0.85);
             color: white;
@@ -199,10 +209,6 @@ pub fn build_ui(app: &adw::Application, show_window: bool) {
     });
 
     // --- páginas ---
-    let toast_cb = {
-        let shared = shared.clone();
-        move |msg: String| shared.toast(msg)
-    };
     let device = device_page::DevicePage::new(shared.config.clone(), {
         let shared = shared.clone();
         move |msg| shared.toast(msg)
@@ -210,28 +216,67 @@ pub fn build_ui(app: &adw::Application, show_window: bool) {
     let device_tab = stack.add_titled(&device.borrow().widget, Some("device"), &gettext("Device"));
     device_tab.set_icon_name(Some("multimedia-volume-control-symbolic"));
 
+    let hud = hud::Hud::new();
+
     // Perfiles por aplicación: la extensión de GNOME publica la ventana activa.
+    let recent: Rc<RefCell<Vec<String>>> = Rc::default();
     {
         let shared = shared.clone();
-        let device = device.clone();
+        let hud = hud.clone();
+        let recent = recent.clone();
+        let apps = Rc::new(RefCell::new(apps::Apps::load()));
+        let monitor = gtk::gio::AppInfoMonitor::get();
+        monitor.connect_changed({
+            let apps = apps.clone();
+            move |_| *apps.borrow_mut() = apps::Apps::load()
+        });
         crate::backend::focus::spawn_watcher(move |app| {
-            let changed = shared.config.borrow_mut().set_active_app(app);
-            if !changed {
-                return;
+            // Emits only while someone holds it.
+            let _ = &monitor;
+            // Profiles written by hand may use the id as reported.
+            let app = app.map(
+                |id| match shared.config.borrow().profiles.contains_key(&id) {
+                    true => id,
+                    false => apps.borrow().resolve(&id),
+                },
+            );
+            if app.as_deref() == Some(crate::APP_ID) {
+                // The HUD can take the focus while the wheel turns: the
+                // application behind it is still the one in use.
+                if hud.is_visible() {
+                    return;
+                }
+            } else if let Some(app) = &app {
+                let mut recent = recent.borrow_mut();
+                let app = apps.borrow().resolve(app);
+                recent.retain(|id| *id != app);
+                recent.insert(0, app);
+                recent.truncate(RECENT_APPS);
             }
-            device.borrow().map.refresh();
-            let key = shared.config.borrow().current_profile_key().cloned();
-            match key {
-                Some(name) => shared.toast(gettext_f("Profile: {name}", &[("name", &name)])),
-                None => shared.toast(gettext("Global profile")),
-            }
+            shared.config.borrow_mut().set_active_app(app);
         });
     }
 
-    let general = general_page::build(shared.config.clone(), toast_cb, {
-        let device = device.clone();
-        move || device.borrow().map.refresh()
-    });
+    let general = general_page::build(
+        shared.config.clone(),
+        recent,
+        {
+            let overlay = overlay.clone();
+            move |toast| overlay.add_toast(toast)
+        },
+        {
+            let device = device.clone();
+            let stack = stack.clone();
+            move |app| {
+                device.borrow().edit(app);
+                stack.set_visible_child_name("device");
+            }
+        },
+        {
+            let device = device.clone();
+            move || device.borrow().refresh_apps()
+        },
+    );
     let general_tab = stack.add_titled(&general, Some("general"), &gettext("General"));
     general_tab.set_icon_name(Some("emblem-system-symbolic"));
 
@@ -245,8 +290,6 @@ pub fn build_ui(app: &adw::Application, show_window: bool) {
 
     // Sin botón de "Buscar": el hilo lector reescanea /dev/input cada
     // segundo y el banner se oculta solo al reconectar el dial.
-
-    let hud = hud::Hud::new();
 
     // --- reenviador backend → UI ---
     {
@@ -292,7 +335,7 @@ fn handle_event(
 
     match ev {
         DialEvent::Rotate { steps } => {
-            let action = cfg.dial_rotate.clone();
+            let action = cfg.action_for(Slot::DialRotate);
             let detents = if cfg.invert { -steps } else { steps };
             // La sensibilidad solo tiene sentido en las acciones continuas:
             // aplicada al volumen multiplicaba cada muesca por cinco.
@@ -340,13 +383,13 @@ fn handle_event(
             device.borrow().map.highlight(Highlight::DialRotate);
         }
         DialEvent::DialPress => {
-            let action = cfg.dial_press.clone();
+            let action = cfg.action_for(Slot::DialPress);
             drop(cfg);
             shared.with_executor(|exec| exec.press(&action));
             device.borrow().map.highlight(Highlight::DialPress);
         }
         DialEvent::ButtonPress(id) => {
-            let action = cfg.press_for(id);
+            let action = cfg.action_for(Slot::Button(id));
             drop(cfg);
             shared.with_executor(|exec| exec.press(&action));
             device.borrow().map.highlight(Highlight::Button(id));

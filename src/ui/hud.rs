@@ -62,6 +62,10 @@ impl Hud {
         })
     }
 
+    pub fn is_visible(&self) -> bool {
+        self.window.is_visible()
+    }
+
     /// Muestra el HUD ~900 ms con la acción y el valor actual (0-100).
     pub fn show(self: &Rc<Self>, action: &str, value: i32) {
         self.action_label.set_text(action);
