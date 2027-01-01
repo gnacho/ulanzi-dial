@@ -48,10 +48,10 @@ pub struct Config {
     pub dial_rotate: Action,
     pub dial_press: Action,
 
-    /// Asignación por botón físico (claves kebab-case: "top-left", …).
+    /// Asignación por botón físico (claves: "TopLeft", …).
     pub buttons: HashMap<ButtonId, ControlBinding>,
 
-    /// Overrides del mapa físico, p. ej. "top-left" = "Ctrl+X".
+    /// Overrides del mapa físico, p. ej. TopLeft = "Ctrl+X".
     /// Úsalos con la salida de `evtest` si el firmware difiere.
     pub keymap: HashMap<ButtonId, String>,
 

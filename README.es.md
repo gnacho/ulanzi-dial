@@ -121,10 +121,10 @@ Si tu unidad difiere, edita `~/.config/ulanzi-dial/config.toml`:
 
 ```toml
 [keymap]
-top-left = "Ctrl+X"
-top-center = "Ctrl+C"
-# claves: top-left, top-center, top-right,
-#         side-left-upper, side-left-lower, side-right-upper, side-right-lower
+TopLeft = "Ctrl+X"
+TopCenter = "Ctrl+B"
+# claves: TopLeft, TopCenter, TopRight,
+#         SideLeftUpper, SideLeftLower, SideRightUpper, SideRightLower
 ```
 
 ## Volumen
@@ -170,14 +170,14 @@ con tu shell cada vez que pulses el control.
 En `config.toml` esa asignación se guarda como tabla:
 
 ```toml
-[buttons.side-right-upper]
+[buttons.SideRightUpper]
 press = { command = "gnome-calculator" }
 ```
 
 Los atajos de teclado grabados se guardan igual:
 
 ```toml
-[buttons.top-left]
+[buttons.TopLeft]
 press = { chord = "Ctrl+Shift+T" }
 ```
 
