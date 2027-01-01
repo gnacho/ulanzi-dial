@@ -289,7 +289,7 @@ mod tests {
             nombres,
             vec!["ardour", "blender", "firefox", "gimp", "inkscape", "kdenlive", "mpv", "zed"]
         );
-        assert_eq!(selected, 0, "sin perfil fijado manda Global");
+        assert_eq!(selected, 0, "with no pinned profile, Global wins");
     }
 
     #[test]

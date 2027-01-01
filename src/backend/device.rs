@@ -95,7 +95,7 @@ pub fn spawn_reader(cfg: ReaderConfig, tx: Sender<BackendMsg>) -> thread::JoinHa
     thread::Builder::new()
         .name("ulanzi-dial-reader".into())
         .spawn(move || reader_loop(cfg, tx))
-        .expect("no se pudo crear el hilo lector")
+        .expect("could not spawn the reader thread")
 }
 
 /// Reports changes in /dev/input, so that a dial is taken over as soon as it
@@ -147,7 +147,7 @@ fn send_battery(tx: &Sender<BackendMsg>) -> bool {
 
 fn reader_loop(cfg: ReaderConfig, tx: Sender<BackendMsg>) {
     let watch = NodeWatch::new()
-        .inspect_err(|e| tracing::warn!("no se puede vigilar /dev/input: {e}"))
+        .inspect_err(|e| tracing::warn!("cannot watch /dev/input: {e}"))
         .ok();
     loop {
         let Some((path, mut device)) = find_device() else {
@@ -159,11 +159,13 @@ fn reader_loop(cfg: ReaderConfig, tx: Sender<BackendMsg>) {
         };
 
         let name = device.name().unwrap_or("Ulanzi Dial").to_string();
-        tracing::info!(?path, %name, "dial encontrado");
+        tracing::info!(?path, %name, "dial found");
 
         if cfg.exclusive_grab {
             if let Err(e) = device.grab() {
-                tracing::warn!("EVIOCGRAB falló: {e} (¿permisos? ver README, regla udev)");
+                tracing::warn!(
+                    "EVIOCGRAB failed: {e} (permissions? see the udev rule in the README)"
+                );
             }
         }
 
@@ -172,7 +174,7 @@ fn reader_loop(cfg: ReaderConfig, tx: Sender<BackendMsg>) {
             let fd = device.as_raw_fd();
             // SAFETY: fd válido y abierto; F_SETFL con O_NONBLOCK es seguro.
             if unsafe { libc::fcntl(fd, libc::F_SETFL, libc::O_NONBLOCK) } == -1 {
-                tracing::warn!("no se pudo poner el fd en non-blocking");
+                tracing::warn!("could not set the fd to non-blocking");
             }
         }
 
@@ -216,7 +218,7 @@ fn reader_loop(cfg: ReaderConfig, tx: Sender<BackendMsg>) {
                     }
                     Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {}
                     Err(e) => {
-                        tracing::info!("dispositivo perdido: {e}");
+                        tracing::info!("device lost: {e}");
                         break 'read;
                     }
                 }

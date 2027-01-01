@@ -31,7 +31,7 @@ pub fn spawn_watcher(on_change: impl Fn(Option<String>) + 'static) {
     let connection = match gio::bus_get_sync(gio::BusType::Session, None::<&gio::Cancellable>) {
         Ok(connection) => connection,
         Err(err) => {
-            tracing::warn!("sin bus de sesión: {err}");
+            tracing::warn!("no session bus: {err}");
             return;
         }
     };
@@ -55,7 +55,7 @@ pub fn spawn_watcher(on_change: impl Fn(Option<String>) + 'static) {
                 return;
             };
             let next = if raw.is_empty() { None } else { Some(raw) };
-            tracing::info!(app = ?next, "ventana en primer plano");
+            tracing::info!(app = ?next, "focused window");
             if *current.borrow() == next {
                 return;
             }
@@ -104,7 +104,7 @@ mod tests {
             env!("CARGO_MANIFEST_DIR"),
             "/gnome-extension/extension.js"
         ))
-        .expect("falta gnome-extension/extension.js");
+        .expect("gnome-extension/extension.js missing");
 
         for esperado in [
             format!("const BUS_NAME = '{BUS_NAME}';"),
