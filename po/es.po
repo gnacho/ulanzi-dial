@@ -76,6 +76,10 @@ msgid "Lock"
 msgstr "Bloquear"
 
 #: src/backend/actions.rs
+msgid "Super"
+msgstr "Super"
+
+#: src/backend/actions.rs
 msgid "Run: {command}"
 msgstr "Ejecutar: {command}"
 
@@ -220,20 +224,12 @@ msgid "This action does not run through a shortcut"
 msgstr "Esta acción no se ejecuta con un atajo"
 
 #: src/ui/control_map.rs
-msgid "Press"
-msgstr "Pulsar"
-
-#: src/ui/control_map.rs
 msgid "Wheel · turn"
 msgstr "Rueda · girar"
 
 #: src/ui/control_map.rs
 msgid "Wheel · press"
 msgstr "Rueda · pulsar"
-
-#: src/ui/control_map.rs
-msgid "Action"
-msgstr "Acción"
 
 #: src/ui/device_page.rs
 msgid "Looking for the dial…"

@@ -84,13 +84,6 @@ fn load_css() {
             box-shadow: 0 0 0 3px alpha(@accent_color, 0.35);
         }
         .ctl-name { font-size: 11px; font-weight: bold; opacity: 0.6; }
-        .ctl-mode {
-            font-size: 10px; font-weight: bold;
-            color: @accent_color;
-            background: alpha(@accent_color, 0.12);
-            border-radius: 5px;
-            padding: 1px 5px;
-        }
         .dev-photo {
             background: white;
             border-radius: 14px;

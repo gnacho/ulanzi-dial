@@ -78,6 +78,10 @@ msgid "Lock"
 msgstr ""
 
 #: src/backend/actions.rs
+msgid "Super"
+msgstr ""
+
+#: src/backend/actions.rs
 msgid "Run: {command}"
 msgstr ""
 
@@ -222,19 +226,11 @@ msgid "This action does not run through a shortcut"
 msgstr ""
 
 #: src/ui/control_map.rs
-msgid "Press"
-msgstr ""
-
-#: src/ui/control_map.rs
 msgid "Wheel · turn"
 msgstr ""
 
 #: src/ui/control_map.rs
 msgid "Wheel · press"
-msgstr ""
-
-#: src/ui/control_map.rs
-msgid "Action"
 msgstr ""
 
 #: src/ui/device_page.rs

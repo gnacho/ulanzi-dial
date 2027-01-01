@@ -34,6 +34,8 @@ pub enum Action {
     Paste,
     Screenshot,
     Lock,
+    /// The Super key on its own: opens the overview on GNOME.
+    Super,
     /// Comando de shell arbitrario, p. ej. "flameshot gui".
     Command(String),
     /// Acorde de teclas, p. ej. "Ctrl+Shift+T".
@@ -59,6 +61,7 @@ impl Action {
                 logo: true,
                 key: Key::KEY_L,
             }),
+            Action::Super => Some(KeyCombo::plain(Key::KEY_LEFTMETA)),
             Action::Chord(chord) => parse_combo(chord),
             _ => None,
         }
@@ -81,6 +84,7 @@ impl Action {
             Action::Paste => gettext("Paste"),
             Action::Screenshot => gettext("Screenshot"),
             Action::Lock => gettext("Lock"),
+            Action::Super => gettext("Super"),
             Action::Command(c) => gettext_f("Run: {command}", &[("command", c)]),
             Action::Chord(c) => gettext_f("Shortcut: {shortcut}", &[("shortcut", c)]),
         }
@@ -104,6 +108,7 @@ impl Action {
             Action::Paste => "edit-paste-symbolic",
             Action::Screenshot => "applets-screenshooter-symbolic",
             Action::Lock => "system-lock-screen-symbolic",
+            Action::Super => "view-grid-symbolic",
             Action::Command(_) => "utilities-terminal-symbolic",
             Action::Chord(_) => "input-keyboard-symbolic",
         }
@@ -388,6 +393,7 @@ impl ActionExecutor {
             Action::Paste => self.tap_chord(&KeyCombo::ctrl(Key::KEY_V)),
             Action::Screenshot => self.tap_key(Key::KEY_SYSRQ),
             Action::Lock => run_command("loginctl lock-session"),
+            Action::Super => self.tap_key(Key::KEY_LEFTMETA),
             Action::Command(cmd) => run_command(cmd),
             Action::Chord(chord) => {
                 if let Some(combo) = super::keymap::parse_combo(chord) {
@@ -421,7 +427,7 @@ pub fn rotate_options() -> &'static [(Action, &'static str)] {
     &ROTATE_OPTIONS
 }
 
-static PRESS_OPTIONS: [(Action, &str); 10] = [
+static PRESS_OPTIONS: [(Action, &str); 11] = [
     (Action::Undo, gettext_noop("Undo")),
     (Action::Redo, gettext_noop("Redo")),
     (Action::Copy, gettext_noop("Copy")),
@@ -430,6 +436,7 @@ static PRESS_OPTIONS: [(Action, &str); 10] = [
     (Action::Mute, gettext_noop("Mute")),
     (Action::Screenshot, gettext_noop("Screenshot")),
     (Action::Lock, gettext_noop("Lock")),
+    (Action::Super, gettext_noop("Super")),
     // Fila centinela: cualquier Action::Command comparte esta entrada en la
     // UI; el comando concreto se pide con un diálogo y nunca se guarda vacío.
     (Action::Command(String::new()), gettext_noop("Run command…")),
