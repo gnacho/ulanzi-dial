@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: ulanzi-dial\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 14:30+0400\n"
+"POT-Creation-Date: 2027-01-01 12:02+0400\n"
 "PO-Revision-Date: 2026-12-28 14:18+0400\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -74,6 +74,10 @@ msgstr "Captura"
 #: src/backend/actions.rs
 msgid "Lock"
 msgstr "Bloquear"
+
+#: src/backend/actions.rs
+msgid "Super"
+msgstr "Super"
 
 #: src/backend/actions.rs
 msgid "Run: {command}"
@@ -220,20 +224,12 @@ msgid "This action does not run through a shortcut"
 msgstr "Esta acción no se ejecuta con un atajo"
 
 #: src/ui/control_map.rs
-msgid "Press"
-msgstr "Pulsar"
-
-#: src/ui/control_map.rs
 msgid "Wheel · turn"
 msgstr "Rueda · girar"
 
 #: src/ui/control_map.rs
 msgid "Wheel · press"
 msgstr "Rueda · pulsar"
-
-#: src/ui/control_map.rs
-msgid "Action"
-msgstr "Acción"
 
 #: src/ui/device_page.rs
 msgid "Looking for the dial…"

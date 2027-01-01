@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: ulanzi-dial\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 14:30+0400\n"
+"POT-Creation-Date: 2027-01-01 12:02+0400\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -75,6 +75,10 @@ msgstr ""
 
 #: src/backend/actions.rs
 msgid "Lock"
+msgstr ""
+
+#: src/backend/actions.rs
+msgid "Super"
 msgstr ""
 
 #: src/backend/actions.rs
@@ -222,19 +226,11 @@ msgid "This action does not run through a shortcut"
 msgstr ""
 
 #: src/ui/control_map.rs
-msgid "Press"
-msgstr ""
-
-#: src/ui/control_map.rs
 msgid "Wheel · turn"
 msgstr ""
 
 #: src/ui/control_map.rs
 msgid "Wheel · press"
-msgstr ""
-
-#: src/ui/control_map.rs
-msgid "Action"
 msgstr ""
 
 #: src/ui/device_page.rs
