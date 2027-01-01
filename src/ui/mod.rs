@@ -115,7 +115,9 @@ fn load_css() {
     }
 }
 
-pub fn build_ui(app: &adw::Application) {
+/// `show_window` es falso en el arranque de autostart (`--hidden`): la app
+/// monta el lector del dial y se queda en segundo plano, sin ventana.
+pub fn build_ui(app: &adw::Application, show_window: bool) {
     // Con la app ya abierta, un clic en el icono reenvía activate: trae la
     // ventana existente al frente en vez de construir otra (sin esta guarda,
     // cada activate montaba un lector, una ventana y una suscripción D-Bus
@@ -128,6 +130,13 @@ pub fn build_ui(app: &adw::Application) {
     load_css();
 
     let config = Config::load();
+
+    // Un .desktop escrito por una versión anterior no lleva --hidden y abriría
+    // la ventana en cada inicio de sesión. Se reescribe al arrancar, que es la
+    // única ocasión garantizada: el usuario no vuelve a tocar el interruptor.
+    if config.autostart {
+        general_page::set_autostart(true);
+    }
 
     // --- backend ---
     let (tx, rx) = async_channel::unbounded::<BackendMsg>();
@@ -279,6 +288,10 @@ pub fn build_ui(app: &adw::Application) {
                 }
             }
         });
+    }
+
+    if show_window {
+        window.present();
     }
 }
 

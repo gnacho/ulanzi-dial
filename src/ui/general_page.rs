@@ -223,7 +223,7 @@ pub fn build(
 }
 
 /// Crea/elimina el .desktop de autostart en ~/.config/autostart.
-fn set_autostart(enabled: bool) {
+pub(crate) fn set_autostart(enabled: bool) {
     let Some(home) = std::env::var_os("HOME") else {
         return;
     };
@@ -243,7 +243,7 @@ fn set_autostart(enabled: bool) {
                 "[Desktop Entry]\n\
                  Type=Application\n\
                  Name=Ulanzi Dial\n\
-                 Exec=\"{exe}\"\n\
+                 Exec=\"{exe}\" --hidden\n\
                  Icon=dev.ulanzi.dial\n\
                  X-GNOME-Autostart-enabled=true\n"
             ),
@@ -330,6 +330,10 @@ mod tests {
         assert!(
             text.contains("Exec=\""),
             "Exec debe ir con ruta absoluta entre comillas"
+        );
+        assert!(
+            text.contains("--hidden"),
+            "el arranque de sesión no debe abrir la ventana"
         );
         assert!(text.contains("Icon=dev.ulanzi.dial"));
         assert!(text.contains("X-GNOME-Autostart-enabled=true"));
