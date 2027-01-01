@@ -4,7 +4,9 @@
 
 Configurador GTK4 + libadwaita (Rust) para el **Ulanzi Dial D100H** en Linux.
 
-![mapa del dispositivo](assets/device.png)
+<p align="center">
+  <img src="assets/device-d100h.svg" width="260" alt="Ulanzi Dial D100H">
+</p>
 
 ## Qué hace
 
@@ -211,12 +213,12 @@ src/
   ui/
     mod.rs           ventana, ViewSwitcher, banner, toasts, cableado
     device_page.rs   pestaña Dispositivo (estado + mapa)
-    control_map.rs   mapa OpenLogi (foto + líneas + tarjetas)
+    control_map.rs   mapa OpenLogi (dibujo + líneas + tarjetas)
     general_page.rs  pestaña General (ruleta, comportamiento, perfil)
     chord_dialog.rs  diálogo de captura de atajos de teclado
     hud.rs           indicador en pantalla
 po/                  traducciones (gettext)
-assets/              foto frontal del D100H
+assets/              dibujo frontal del D100H
 data/icons/          icono de la app (hicolor, escalable)
 gnome-extension/     extensión que publica la ventana activa
 udev/                regla udev para permisos de input
@@ -237,4 +239,3 @@ udev/                regla udev para permisos de input
 ## Créditos
 
 - Análisis del protocolo y mapa de teclas: AetherSDR #3232.
-- Fotos del dispositivo: material del fabricante (Ulanzi), recortado para el mapa.

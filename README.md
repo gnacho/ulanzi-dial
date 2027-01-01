@@ -4,7 +4,9 @@
 
 GTK4 + libadwaita (Rust) configurator for the **Ulanzi Dial D100H** on Linux.
 
-![device map](assets/device.png)
+<p align="center">
+  <img src="assets/device-d100h.svg" width="260" alt="Ulanzi Dial D100H">
+</p>
 
 ## What it does
 
@@ -232,12 +234,12 @@ src/
   ui/
     mod.rs           window, ViewSwitcher, banner, toasts, wiring
     device_page.rs   Device tab (status + map)
-    control_map.rs   control map (photo + leader lines + cards)
+    control_map.rs   control map (drawing + leader lines + cards)
     general_page.rs  General tab (wheel, behaviour, profile)
     chord_dialog.rs  keyboard shortcut recorder dialog
     hud.rs           on-screen indicator
 po/                  translations (gettext)
-assets/              D100H front photo
+assets/              D100H front drawing
 data/icons/          app icon (hicolor, scalable)
 gnome-extension/     extension publishing the focused window
 udev/                udev rule for input permissions
@@ -264,4 +266,3 @@ instead of opening a public issue. See [SECURITY.md](SECURITY.md).
 ## Credits
 
 - Protocol analysis and key map: AetherSDR #3232.
-- Device photos: manufacturer material (Ulanzi), cropped for the map.

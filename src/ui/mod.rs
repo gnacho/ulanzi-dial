@@ -84,11 +84,6 @@ fn load_css() {
             box-shadow: 0 0 0 3px alpha(@accent_color, 0.35);
         }
         .ctl-name { font-size: 11px; font-weight: bold; opacity: 0.6; }
-        .dev-photo {
-            background: white;
-            border-radius: 14px;
-            border: 1px solid @borders;
-        }
         .hud-window {
             background: alpha(black, 0.85);
             color: white;
