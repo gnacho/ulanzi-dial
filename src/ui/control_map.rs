@@ -1,4 +1,4 @@
-//! Mapa del dispositivo estilo OpenLogi: una sola foto frontal con un punto
+//! Mapa del dispositivo estilo OpenLogi: un solo dibujo frontal con un punto
 //! sobre cada control real y una tarjeta por control alrededor, unida a su
 //! punto por una línea guía.
 //!
@@ -20,50 +20,56 @@ use crate::backend::keymap::ButtonId;
 use crate::config::Config;
 use crate::i18n::{gettext, gettext_noop};
 
-const DEVICE_PNG: &[u8] = include_bytes!("../../assets/device.png");
+const DEVICE_PNG: &[u8] = include_bytes!("../../assets/device-d100h.png");
 
 /// Lienzo del mapa, en píxeles lógicos.
 const CANVAS_W: f64 = 960.0;
 const CANVAS_H: f64 = 542.0;
 
-/// Foto frontal dentro del lienzo (aspecto 316x348).
-const PHOTO_X: f64 = 330.0;
-const PHOTO_Y: f64 = 120.0;
-const PHOTO_W: f64 = 300.0;
-const PHOTO_H: f64 = 330.0;
+/// Dibujo frontal dentro del lienzo.
+const PICTURE_X: f64 = 315.0;
+const PICTURE_Y: f64 = 112.0;
+const PICTURE_W: f64 = 330.0;
+const PICTURE_H: f64 = 330.0;
 
 const CARD_W: i32 = 290;
 
-/// Punto de un control expresado en fracciones de la foto (0..1). Sacado de
-/// la foto real: tres botones en la franja superior, dos pulsadores en cada
-/// canto lateral y la rueda en el centro.
+/// Punto de un control expresado en fracciones del dibujo (0..1): tres botones
+/// en la franja superior, dos pulsadores en cada canto lateral y la rueda en el
+/// centro.
 fn dot(fx: f64, fy: f64) -> (f64, f64) {
-    (PHOTO_X + fx * PHOTO_W, PHOTO_Y + fy * PHOTO_H)
+    (PICTURE_X + fx * PICTURE_W, PICTURE_Y + fy * PICTURE_H)
 }
 
 fn dots() -> Vec<(Highlight, (f64, f64))> {
     vec![
-        (Highlight::Button(ButtonId::TopLeft), dot(0.17, 0.11)),
-        (Highlight::Button(ButtonId::TopCenter), dot(0.50, 0.11)),
-        (Highlight::Button(ButtonId::TopRight), dot(0.83, 0.11)),
-        (Highlight::Button(ButtonId::SideLeftUpper), dot(0.05, 0.37)),
-        (Highlight::Button(ButtonId::SideLeftLower), dot(0.05, 0.59)),
-        (Highlight::Button(ButtonId::SideRightUpper), dot(0.95, 0.37)),
-        (Highlight::Button(ButtonId::SideRightLower), dot(0.95, 0.59)),
-        (Highlight::DialRotate, dot(0.31, 0.78)),
-        (Highlight::DialPress, dot(0.50, 0.59)),
+        (Highlight::Button(ButtonId::TopLeft), dot(0.23, 0.18)),
+        (Highlight::Button(ButtonId::TopCenter), dot(0.50, 0.18)),
+        (Highlight::Button(ButtonId::TopRight), dot(0.77, 0.18)),
+        (Highlight::Button(ButtonId::SideLeftUpper), dot(0.08, 0.445)),
+        (Highlight::Button(ButtonId::SideLeftLower), dot(0.08, 0.675)),
+        (
+            Highlight::Button(ButtonId::SideRightUpper),
+            dot(0.92, 0.445),
+        ),
+        (
+            Highlight::Button(ButtonId::SideRightLower),
+            dot(0.92, 0.675),
+        ),
+        (Highlight::DialRotate, dot(0.30, 0.82)),
+        (Highlight::DialPress, dot(0.50, 0.617)),
     ]
 }
 
-/// Posición de cada tarjeta en el lienzo. Alrededor de la foto, no encima.
+/// Posición de cada tarjeta en el lienzo. Alrededor del dibujo, no encima.
 const CARD_POS: &[(Highlight, f64, f64)] = &[
     (Highlight::Button(ButtonId::TopLeft), 6.0, 6.0),
     (Highlight::Button(ButtonId::TopCenter), 335.0, 6.0),
     (Highlight::Button(ButtonId::TopRight), 664.0, 6.0),
-    (Highlight::Button(ButtonId::SideLeftUpper), 6.0, 176.0),
-    (Highlight::Button(ButtonId::SideLeftLower), 6.0, 330.0),
-    (Highlight::Button(ButtonId::SideRightUpper), 664.0, 176.0),
-    (Highlight::Button(ButtonId::SideRightLower), 664.0, 330.0),
+    (Highlight::Button(ButtonId::SideLeftUpper), 6.0, 190.0),
+    (Highlight::Button(ButtonId::SideLeftLower), 6.0, 325.0),
+    (Highlight::Button(ButtonId::SideRightUpper), 664.0, 190.0),
+    (Highlight::Button(ButtonId::SideRightLower), 664.0, 325.0),
     (Highlight::DialRotate, 167.0, 470.0),
     (Highlight::DialPress, 503.0, 470.0),
 ];
@@ -76,7 +82,7 @@ pub enum Highlight {
     DialPress,
 }
 
-/// Tarjeta con su punto de la foto y el control al que representa.
+/// Tarjeta con su punto del dibujo y el control al que representa.
 struct Link {
     card: gtk::Box,
     dot: (f64, f64),
@@ -104,8 +110,7 @@ fn picture(bytes: &'static [u8]) -> gtk::Picture {
     let pic = gtk::Picture::for_paintable(&texture(bytes));
     pic.set_can_target(false);
     pic.set_content_fit(gtk::ContentFit::Contain);
-    pic.set_size_request(PHOTO_W as i32, PHOTO_H as i32);
-    pic.add_css_class("dev-photo");
+    pic.set_size_request(PICTURE_W as i32, PICTURE_H as i32);
     pic
 }
 
@@ -285,10 +290,10 @@ impl ControlMap {
         fixed.set_halign(gtk::Align::Center);
         fixed.set_valign(gtk::Align::Center);
 
-        // 1) la foto, al fondo
-        fixed.put(&picture(DEVICE_PNG), PHOTO_X, PHOTO_Y);
+        // 1) el dibujo, al fondo
+        fixed.put(&picture(DEVICE_PNG), PICTURE_X, PICTURE_Y);
 
-        // 2) capa de líneas y puntos, por encima de la foto
+        // 2) capa de líneas y puntos, por encima del dibujo
         let overlay = gtk::DrawingArea::new();
         overlay.set_size_request(CANVAS_W as i32, CANVAS_H as i32);
         overlay.set_can_target(false);
@@ -587,7 +592,7 @@ impl ControlMap {
                     let _ = cr.stroke();
                 }
 
-                // Puntos: uno por control, sobre la foto.
+                // Puntos: uno por control, sobre el dibujo.
                 let sel = *selected.borrow();
                 let tr = *transient.borrow();
                 for (target, (dx, dy)) in dot_map.iter() {
