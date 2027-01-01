@@ -149,9 +149,9 @@ En modo `mixer` el HUD de la app muestra el volumen real que devuelve el mezclad
 
 ## Perfiles por aplicación
 
-Cada aplicación puede tener sus propias asignaciones para los siete botones. La rueda (girar y pulsar) es siempre global: volumen y silencio tienen el mismo sentido en todas partes.
+Cada aplicación puede tener sus propias acciones para los botones y la rueda (girar y pulsar). Se aplican mientras esa aplicación está en primer plano.
 
-Crear un perfil es implícito: con la aplicación en primer plano, cambia una asignación en la pestaña Dispositivo y se guarda en el perfil de esa aplicación. Los botones que no toques siguen usando la asignación global.
+En la pestaña General, «Añadir aplicación» muestra las aplicaciones instaladas, primero las últimas que has usado. Al añadir una se abre en la pestaña Dispositivo, donde el menú de arriba a la derecha elige de quién son las acciones que cambias. Las que no toques siguen las globales, y la × junto a una acción cambiada la devuelve a la global.
 
 Para que la app sepa qué ventana está activa hace falta una extensión de GNOME Shell, porque GNOME no permite a un programa normal consultarlo (la API de introspección de Mutter responde `AccessDenied` y Mutter no implementa `wlr-foreign-toplevel-management`):
 
@@ -164,8 +164,6 @@ gnome-extensions enable ulanzi-dial-focus@gnacho
 ```
 
 La extensión publica el identificador de la aplicación enfocada en el bus `dev.ulanzi.Dial.Focus`. Tras instalarla hay que cerrar y abrir sesión: en Wayland no se puede recargar GNOME Shell en caliente. Si la extensión no está o está desactivada, la app funciona igual y se queda en el perfil global, sin errores.
-
-En la pestaña General puedes fijar un perfil a mano (`Global` o el de una aplicación concreta). El perfil fijado manda sobre la ventana activa.
 
 ## Comandos personalizados
 
@@ -214,7 +212,9 @@ src/
     mod.rs           ventana, ViewSwitcher, banner, toasts, cableado
     device_page.rs   pestaña Dispositivo (estado + mapa)
     control_map.rs   mapa OpenLogi (dibujo + líneas + tarjetas)
-    general_page.rs  pestaña General (ruleta, comportamiento, perfil)
+    general_page.rs  pestaña General (ruleta, comportamiento, aplicaciones)
+    apps.rs          aplicaciones instaladas y cuál es la de cada ventana
+    app_dialog.rs    diálogo para añadir una aplicación
     chord_dialog.rs  diálogo de captura de atajos de teclado
     hud.rs           indicador en pantalla
 po/                  traducciones (gettext)

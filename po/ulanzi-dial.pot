@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: ulanzi-dial\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2027-01-01 12:02+0400\n"
+"POT-Creation-Date: 2027-01-01 12:22+0400\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -53,7 +53,7 @@ msgstr ""
 msgid "Play / Pause"
 msgstr ""
 
-#: src/backend/actions.rs
+#: src/backend/actions.rs src/ui/general_page.rs
 msgid "Undo"
 msgstr ""
 
@@ -119,6 +119,22 @@ msgstr ""
 
 #: src/backend/keymap.rs
 msgid "Right side · lower"
+msgstr ""
+
+#: src/ui/app_dialog.rs src/ui/general_page.rs
+msgid "Add application"
+msgstr ""
+
+#: src/ui/app_dialog.rs
+msgid "Search applications"
+msgstr ""
+
+#: src/ui/app_dialog.rs
+msgid "No applications found"
+msgstr ""
+
+#: src/ui/app_dialog.rs
+msgid "Recently used"
 msgstr ""
 
 #: src/ui/chord_dialog.rs
@@ -214,7 +230,11 @@ msgid "notify-send \"Hello from the dial\""
 msgstr ""
 
 #: src/ui/control_map.rs
-msgid "No shortcut"
+msgid "Wheel · turn"
+msgstr ""
+
+#: src/ui/control_map.rs
+msgid "Wheel · press"
 msgstr ""
 
 #: src/ui/control_map.rs
@@ -226,11 +246,15 @@ msgid "This action does not run through a shortcut"
 msgstr ""
 
 #: src/ui/control_map.rs
-msgid "Wheel · turn"
+msgid "No shortcut"
+msgstr ""
+
+#: src/ui/control_map.rs src/ui/device_page.rs src/ui/general_page.rs
+msgid "Global"
 msgstr ""
 
 #: src/ui/control_map.rs
-msgid "Wheel · press"
+msgid "Use the Global action"
 msgstr ""
 
 #: src/ui/device_page.rs
@@ -242,9 +266,15 @@ msgid "Control layout"
 msgstr ""
 
 #: src/ui/device_page.rs
-msgid ""
-"Press is the button's action. The wheel always keeps its own: the firmware "
-"sends no turns while you hold a button. Changes are saved instantly."
+msgid "Application whose actions you are changing"
+msgstr ""
+
+#: src/ui/device_page.rs
+msgid "Changes apply only while {app} is in front."
+msgstr ""
+
+#: src/ui/device_page.rs
+msgid "Choose what each control does. Changes are saved instantly."
 msgstr ""
 
 #: src/ui/device_page.rs
@@ -257,6 +287,30 @@ msgstr ""
 
 #: src/ui/device_page.rs
 msgid "Disconnected"
+msgstr ""
+
+#: src/ui/general_page.rs
+msgid "Used everywhere else"
+msgstr ""
+
+#: src/ui/general_page.rs
+msgid "No actions changed"
+msgstr ""
+
+#: src/ui/general_page.rs
+msgid "1 action changed"
+msgstr ""
+
+#: src/ui/general_page.rs
+msgid "{count} actions changed"
+msgstr ""
+
+#: src/ui/general_page.rs
+msgid "Remove"
+msgstr ""
+
+#: src/ui/general_page.rs
+msgid "{app} removed"
 msgstr ""
 
 #: src/ui/general_page.rs
@@ -324,29 +378,7 @@ msgid "The service starts with your desktop session"
 msgstr ""
 
 #: src/ui/general_page.rs
-msgid "Profile"
-msgstr ""
-
-#: src/ui/general_page.rs
-msgid "Application"
-msgstr ""
-
-#: src/ui/general_page.rs
-msgid ""
-"Global uses the bindings from the Device tab. With an application selected, "
-"changes are saved only to its profile."
-msgstr ""
-
-#: src/ui/general_page.rs
-msgid "Global"
-msgstr ""
-
-#: src/ui/general_page.rs
-msgid "Pinned profile: {name}"
-msgstr ""
-
-#: src/ui/general_page.rs src/ui/mod.rs
-msgid "Global profile"
+msgid "Applications"
 msgstr ""
 
 #: src/ui/mod.rs
@@ -368,10 +400,6 @@ msgstr ""
 
 #: src/ui/mod.rs
 msgid "Device"
-msgstr ""
-
-#: src/ui/mod.rs
-msgid "Profile: {name}"
 msgstr ""
 
 #: src/ui/mod.rs
