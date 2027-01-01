@@ -64,8 +64,12 @@ Categories=GNOME;GTK;Utility;
 StartupNotify=true
 ```
 
-El icono va en `~/.local/share/icons/hicolor/256x256/apps/dev.ulanzi.dial.png`
-(puedes recortarlo de `assets/device.png`).
+Instala el icono desde el repositorio:
+
+```sh
+install -Dm644 data/icons/hicolor/scalable/apps/dev.ulanzi.dial.svg \
+  ~/.local/share/icons/hicolor/scalable/apps/dev.ulanzi.dial.svg
+```
 
 ## Permisos (necesario para evdev + uinput)
 
@@ -213,6 +217,7 @@ src/
     hud.rs           indicador en pantalla
 po/                  traducciones (gettext)
 assets/              foto frontal del D100H
+data/icons/          icono de la app (hicolor, escalable)
 gnome-extension/     extensión que publica la ventana activa
 udev/                regla udev para permisos de input
 ```
